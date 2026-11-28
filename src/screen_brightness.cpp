@@ -12,9 +12,13 @@ constexpr int kMaxContrast = 0xFF;
 constexpr uint8_t kNormalPrecharge = 0xF1;
 constexpr uint8_t kNormalVcomh = 0x40;
 
-// Dim: lowest contrast, one-clock precharge phases, VCOMH ~0.65 x VCC.
-// Tune on hardware.
-constexpr ScreenDrive kDimDrive = {0x00, 0x11, 0x00};
+// Dim: lowest contrast and VCOMH ~0.65 x VCC, with the normal precharge.
+// Two settings have been tried on hardware: contrast 0 alone (normal
+// precharge and VCOMH) still looked fairly bright, and adding one-clock
+// precharge phases (0x11) on top looked as good as off. This is the step
+// between them: the precharge shortening was the larger cut, so it's the
+// one left out. Tune on hardware.
+constexpr ScreenDrive kDimDrive = {0x00, kNormalPrecharge, 0x00};
 
 }  // namespace
 

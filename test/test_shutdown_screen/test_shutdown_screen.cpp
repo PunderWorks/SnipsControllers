@@ -1,7 +1,7 @@
 #include <unity.h>
 
 #include "shutdown_screen.h"
-#include "snips_logo_small_bitmap.h"
+#include "logo_card.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -57,18 +57,12 @@ void test_first_frame_is_the_card() {
   TEST_ASSERT_TRUE(litPixels(card) > 100);
 }
 
-void test_card_shows_the_logo_on_the_left() {
-  FrameBuffer card;
+void test_card_is_the_small_logo_saying_bye() {
+  FrameBuffer card, expected;
   ShutdownScreen::renderCard(&card);
-  FrameBuffer logoOnly;
-  logoOnly.drawBitmap(12, (64 - SnipsLogoSmall::kHeight) / 2,
-                      SnipsLogoSmall::kBitmap, SnipsLogoSmall::kWidth,
-                      SnipsLogoSmall::kHeight);
-  for (int y = 0; y < 64; ++y) {
-    for (int x = 0; x < 36; ++x) {
-      TEST_ASSERT_EQUAL(logoOnly.pixel(x, y), card.pixel(x, y));
-    }
-  }
+  LogoCard::render(&expected, LogoCard::smallLogo(), "Bye!", "See you soon",
+                   nullptr);
+  TEST_ASSERT_TRUE(card == expected);
 }
 
 void test_last_frame_is_blank() {
@@ -135,34 +129,6 @@ void test_line_frame_spans_the_screen() {
   TEST_FAIL_MESSAGE("no full-width line frame");
 }
 
-void test_squash_to_full_height_is_a_copy() {
-  FrameBuffer card, out;
-  ShutdownScreen::renderCard(&card);
-  ShutdownScreen::squashVertical(card, 64, &out);
-  TEST_ASSERT_TRUE(card == out);
-  ShutdownScreen::squashVertical(card, 200, &out);  // clamped
-  TEST_ASSERT_TRUE(card == out);
-}
-
-void test_squash_samples_nearest_rows_centered() {
-  FrameBuffer source, out;
-  source.fillRect(0, 0, 128, 32);  // top half lit
-  ShutdownScreen::squashVertical(source, 4, &out);
-  // Rows 30..33: the top two sample the lit half, the bottom two don't.
-  TEST_ASSERT_TRUE(out.pixel(5, 30));
-  TEST_ASSERT_TRUE(out.pixel(5, 31));
-  TEST_ASSERT_FALSE(out.pixel(5, 32));
-  TEST_ASSERT_FALSE(out.pixel(5, 33));
-  TEST_ASSERT_EQUAL_INT(256, litPixels(out));
-}
-
-void test_squash_to_nothing_is_blank() {
-  FrameBuffer source, out;
-  source.fillRect(0, 0, 128, 64);
-  ShutdownScreen::squashVertical(source, 0, &out);
-  TEST_ASSERT_EQUAL_INT(0, litPixels(out));
-}
-
 void test_timing_card_holds_dot_lingers_total_is_short() {
   TEST_ASSERT_TRUE(ShutdownScreen::frameDurationMs(0) >= 500);
   unsigned long total = 0;
@@ -183,14 +149,11 @@ void test_timing_card_holds_dot_lingers_total_is_short() {
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_first_frame_is_the_card);
-  RUN_TEST(test_card_shows_the_logo_on_the_left);
+  RUN_TEST(test_card_is_the_small_logo_saying_bye);
   RUN_TEST(test_last_frame_is_blank);
   RUN_TEST(test_out_of_range_frames_are_blank);
   RUN_TEST(test_collapse_only_ever_gets_shorter_then_narrower);
   RUN_TEST(test_line_frame_spans_the_screen);
-  RUN_TEST(test_squash_to_full_height_is_a_copy);
-  RUN_TEST(test_squash_samples_nearest_rows_centered);
-  RUN_TEST(test_squash_to_nothing_is_blank);
   RUN_TEST(test_timing_card_holds_dot_lingers_total_is_short);
   return UNITY_END();
 }

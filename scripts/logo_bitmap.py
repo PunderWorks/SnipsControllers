@@ -4,7 +4,7 @@
 Scales graphics/snips-logo.png to a target height, thresholds its alpha
 channel, trims empty rows and columns, and writes the result as a C++
 header in the row-major, MSB-first-per-byte format FrameBuffer::drawBitmap()
-takes (the same format as include/snips_logo_bitmap.h).
+takes (the same format as include/snips_logo_snip_frames.h).
 
 Usage:
     python3 scripts/logo_bitmap.py --height 40 \
