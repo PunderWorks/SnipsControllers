@@ -639,7 +639,8 @@ PWR_PARAMS = [
     ('pwr_z', '5.55 mm', 'Power switch actuator centre height (z 4.74..6.35)'),
     ('pwr_act_y', '-41.95 mm', 'Power switch actuator tip y'),
     ('pwr_act_gap', '0.2 mm', 'Gap between flange front face and actuator tip at rest'),
-    ('pwr_stem', '4 mm', 'Button stem square size (also the cap size)'),
+    ('pwr_stem', '4 mm', 'Button stem width (x, also the cap width)'),
+    ('pwr_stem_h', '3.3 mm', 'Button stem height (z): bottom stays about 0.2 mm above the PCB top so it cannot scrape it'),
     ('pwr_bore_clr', '0.2 mm', 'Stem-to-bore clearance per side'),
     ('pwr_tube_wall', '1.4 mm', 'Guide tube wall (was 1.2; outer bottom must stay above the bottom-shell lap, z 1.8)'),
     ('pwr_flange_w', '5.2 mm', 'Button flange width (x); narrowed so it clears the curved rear-left corner wall'),
@@ -651,9 +652,7 @@ PWR_PARAMS = [
     ('pwr_flange_t', '1.2 mm', 'Button flange thickness (y)'),
     ('pwr_stop_gap', '0.4 mm', 'Flange free travel back to the guide tube end'),
     ('pwr_floor_y', '-49.45 mm', 'Floor of the button channel in the rear wall (was -48.95: leaves a 1.2 mm wall behind the cap recess)'),
-    ('pwr_cap_out', '0.6 mm', 'Cap face protrudes this far from the channel floor'),
-    ('pwr_chan_w', '5.2 mm', 'Button channel width (x)'),
-    ('pwr_chan_h', '6 mm', 'Button channel height (z)'),
+    ('pwr_cap_out', '2.7 mm', 'Cap face protrudes this far from the channel floor (trimmed by the cap curve cut)'),
     ('pwr_flange_front_y', 'pwr_act_y - pwr_act_gap - pwr_set_back', 'Flange front face y'),
     ('pwr_flange_rear_y', 'pwr_flange_front_y - pwr_flange_t', 'Flange rear face y'),
     ('pwr_tube_end_y', 'pwr_flange_rear_y - pwr_stop_gap', 'Guide tube front end y'),
@@ -684,13 +683,10 @@ def build_power_guide(top_comp, des):
     ext(top_comp, main_profile(sk), 'pwr_tube_end_y - (pwr_floor_y + 0.3 mm)', FE.JoinFeatureOperation, 'Power guide tube',
         start='pwr_floor_y + 0.3 mm', target=body)
     sk = top_comp.sketches.add(top_comp.xZConstructionPlane); sk.name = 'Power bore'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem + 2 * pwr_bore_clr', 'pwr_stem + 2 * pwr_bore_clr')
+    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem + 2 * pwr_bore_clr', 'pwr_stem_h + 2 * pwr_bore_clr')
     ext(top_comp, main_profile(sk), 'pwr_tube_end_y - (y_rear_out - 1 mm)', FE.CutFeatureOperation, 'Power bore',
         start='y_rear_out - 1 mm', target=body)
-    sk = top_comp.sketches.add(top_comp.xZConstructionPlane); sk.name = 'Power channel'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_chan_w', 'pwr_chan_h')
-    ext(top_comp, main_profile(sk), 'pwr_floor_y - (y_rear_out - 1 mm)', FE.CutFeatureOperation, 'Power channel',
-        start='y_rear_out - 1 mm', target=body)
+    # print test 5: the recessed channel around the cap is gone; the rear skin stays continuous around the bore
     build_power_tube_trim(top_comp, des)
 
 
@@ -728,7 +724,7 @@ def build_power_button(root, des):
     add_pwr_params(des)
     comp = new_component(root, 'PowerButton')
     sk = comp.sketches.add(comp.xZConstructionPlane); sk.name = 'Button stem'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem', 'pwr_stem')
+    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem', 'pwr_stem_h')
     ext(comp, main_profile(sk), 'pwr_act_y - pwr_act_gap - pwr_cap_y', FE.NewBodyFeatureOperation, 'Button stem', start='pwr_cap_y')
     sk = comp.sketches.add(comp.xZConstructionPlane); sk.name = 'Button flange'
     zrect(sk, des, 'pwr_x + pwr_flange_off', 'pwr_z', 'pwr_flange_w', 'pwr_flange_h')
@@ -815,7 +811,7 @@ def shape_power_cap(root, des):
     The stem is extended rearward (pwr_cap_out) and trimmed by a cylinder centred on the rear corner arc centre."""
     up = des.userParameters
     if up.itemByName('pwr_proud') is None:
-        up.add('pwr_proud', VI('1.5 mm'), 'mm', 'Cap stands this far proud of the rear skin')
+        up.add('pwr_proud', VI('1.0 mm'), 'mm', 'Cap stands this far proud of the rear skin')
     up.itemByName('pwr_cap_out').expression = '2.7 mm'
     occ = [o for o in root.occurrences if o.component.name == 'PowerButton'][0]
     comp = occ.component

@@ -294,3 +294,8 @@ Print files regenerated for the new/changed parts only (unchanged print STEPs we
   - Checks: all features healthy; STLs watertight, one lump; vol TopShell 10476, BottomShell 14718, Bumper 565, Trigger 1754, PowerButton 149, OLED_Bar 137 mm3. Not checked: physical fit, trigger vs TopShell during the install shift.
 
 2026-11-28 (later): SpringRef moved +2.0 mm in y (shift -15.9 -> -13.9) so the coil is centred on the trigger post (pivot y 27.3, z -3). It had been left at the old pivot y 25.3 and overlapped the post (1.09 mm3); now clear of the post, BottomShell and TopShell; 0.14 mm3 left against the Trigger (channel clearance, was 0.17). f3d refreshed. Reference only: no print files changed.
+
+2026-11-28 (later): power button follow-up
+  - Rear skin made continuous again: the 5.2 x 6 mm recessed "Power channel" (0.8 mm deep ring around the cap) is deleted; only the 4.4 x 3.7 mm bore remains (0.2 mm clearance per side). lib_v2 no longer builds it (pwr_chan_* params removed).
+  - Cap less proud: pwr_proud 1.5 -> 1.0 mm (cap face y -51.25, 0.5 mm past the earlier print, was 1.0 mm past it).
+  - TopShell vol 10491.5 mm3, PowerButton 142.1 mm3; STLs checked watertight, one lump.
