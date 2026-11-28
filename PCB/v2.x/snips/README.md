@@ -139,6 +139,5 @@ Recommended bringup order:
 
 Firmware implements tiered power saving:
 - **Active**: full brightness OLED, normal polling rate
-- **Idle (short timeout)**: OLED dimmed via SSD1306 contrast command
-- **Idle (long timeout)**: OLED off
+- **Idle**: OLED off (there is no dim stage: dimming saved only a few mA)
 - **Sleep**: MCU sleep, wake on any button press via GPIO interrupt

@@ -35,7 +35,6 @@ int nextPoweroffTimeoutSec(int currentSec) {
 }
 
 void applyLegacyPowerMode(int legacyMode, PowerConfig *config) {
-  if (legacyMode < 1) config->dimTimeoutSec = PowerConfigOptions::kNever;
   if (legacyMode < 2) config->offTimeoutSec = PowerConfigOptions::kNever;
   if (legacyMode < 3) {
     config->xbeeSleepTimeoutSec = PowerConfigOptions::kNever;
@@ -52,10 +51,6 @@ void PowerManager::update(bool activityThisTick, unsigned long nowMs) {
   // use; a Never stage is skipped and adds no delay.
   state_ = PowerState();
   unsigned long stageAtMs = 0;
-  if (!isNever(config_.dimTimeoutSec)) {
-    stageAtMs += toMs(config_.dimTimeoutSec);
-    if (idleMs >= stageAtMs) state_.screen = ScreenPower::kDim;
-  }
   if (!isNever(config_.offTimeoutSec)) {
     stageAtMs += toMs(config_.offTimeoutSec);
     if (idleMs >= stageAtMs) state_.screen = ScreenPower::kOff;
@@ -84,8 +79,6 @@ const char *powerStateName(const PowerState &state) {
   switch (state.screen) {
     case ScreenPower::kFull:
       return state.xbeeAsleep ? "full + XBee asleep" : "full";
-    case ScreenPower::kDim:
-      return state.xbeeAsleep ? "dim + XBee asleep" : "dim";
     case ScreenPower::kOff:
       return state.xbeeAsleep ? "display off + XBee asleep" : "display off";
   }
