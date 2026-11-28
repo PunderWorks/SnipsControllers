@@ -292,3 +292,5 @@ Print files regenerated for the new/changed parts only (unchanged print STEPs we
   - Power button: stem height `pwr_stem_h` 3.3 mm (bottom 0.2 mm above the PCB top), bore matched, `pwr_proud` 0.5 -> 1.5 mm, `pwr_cap_out` 2.7 mm (cap reaches y -51.75, 1 mm further out).
   - Export note: Fusion skips hidden occurrences in STEP/STL export (empty files): TopShell, Bumper, Trigger, PowerButton are hidden; turn them on, export, turn off. BottomShell STL had a non-manifold edge at x -10.3 until `p5_sl_x0` moved to -10.35.
   - Checks: all features healthy; STLs watertight, one lump; vol TopShell 10476, BottomShell 14718, Bumper 565, Trigger 1754, PowerButton 149, OLED_Bar 137 mm3. Not checked: physical fit, trigger vs TopShell during the install shift.
+
+2026-11-28 (later): SpringRef moved +2.0 mm in y (shift -15.9 -> -13.9) so the coil is centred on the trigger post (pivot y 27.3, z -3). It had been left at the old pivot y 25.3 and overlapped the post (1.09 mm3); now clear of the post, BottomShell and TopShell; 0.14 mm3 left against the Trigger (channel clearance, was 0.17). f3d refreshed. Reference only: no print files changed.

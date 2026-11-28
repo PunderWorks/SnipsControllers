@@ -2387,7 +2387,7 @@ def build_post_lock_ends(c, des, p, dprofile_name=None):
 SPR_S = (0.85, -1.81)      # moving leg leaves the coil here
 SPR_T = (-5.04, -4.55)     # moving leg tip
 SPR_H = (-5.67, -3.19)     # moving leg hook end
-SPR_SHIFT = (19.45, -15.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil centre x -11.1 -> 8.35
+SPR_SHIFT = (19.45, -13.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil on the trigger post, centre x 8.35, y trig_piv_y 27.3, z -3
 
 SPRING_PARAMS = [
     ('trig_ear_x1', '8.3 mm', 'spring ear outer face (x)'),
@@ -2953,7 +2953,7 @@ def build_pt_sockets(c, des, body):
 PT_SPR_S = (0.85, -1.81)      # moving leg leaves the coil here
 PT_SPR_T = (-5.04, -4.55)     # moving leg tip
 PT_SPR_H = (-5.67, -3.19)     # moving leg hook end
-PT_SPR_SHIFT = (19.45, -15.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil centre x -11.1 -> 8.35
+PT_SPR_SHIFT = (19.45, -13.9, -1.4)   # same as SPR_SHIFT: coil centred on the trigger pivot (y 27.3, z -3)
 
 PT_SPRING_PARAMS = [
     ('pt_ear_x1', '8.3 mm', 'spring ear outer face (x)'),
