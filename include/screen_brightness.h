@@ -19,12 +19,6 @@ struct ScreenDrive {
 // Contrast scales linearly up to 0xFF at 100%; the default, 80%, is close
 // to the 0xCF that Adafruit_SSD1306 sets at begin(), so the default look
 // is about unchanged. Precharge and VCOMH stay at Adafruit_SSD1306's
-// internal-charge-pump values, so the setting is contrast alone.
-//
-// Low-power mode's dim stage ignores the setting: contrast 0 alone still
-// looked fairly bright (Adafruit_SSD1306::dim() does only that), so dim
-// also drops VCOMH to its lowest level. It keeps the normal precharge:
-// shortening that as well made dim look as dark as off. Waking returns to
-// the setting's own drive. An off-grid or out-of-range percentage is
-// sanitized first.
-ScreenDrive screenDriveFor(int brightnessPercent, bool dimmed);
+// internal-charge-pump values, so the setting is contrast alone. An
+// off-grid or out-of-range percentage is sanitized first.
+ScreenDrive screenDriveFor(int brightnessPercent);

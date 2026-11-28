@@ -9,8 +9,8 @@
 // "did anything happen this tick" and get back what state the device
 // should be in, plus a one-shot "time to fully power off" flag.
 // power_config_store.h persists PowerConfig to NVS; SnipsController.ino
-// translates state changes into real hardware actions (OLED
-// dim/off, XBee sleep pin, performGracefulShutdown()).
+// translates state changes into real hardware actions (OLED off, XBee
+// sleep pin, performGracefulShutdown()).
 //
 // Progressive enhancement by design, not by capability-detection: a
 // board without the accelerometer or the XBee sleep pin doesn't need
@@ -19,17 +19,20 @@
 // action (driving the sleep pin) is a no-op on unwired hardware — see
 // PCB/v1.x/GPIO_table.md's Accelerometer section.
 //
-// The idle stages (dim, OLED off, XBee sleep) run in that order, each
-// after its own timeout counted from the previous stage that's in use.
-// Any stage can be set to Never, which skips just that stage: the
-// others still happen, and a skipped stage adds no delay. So Off on
-// Never with XBee sleep set leaves the screen on (dimmed, if Dim is set)
-// while the radio sleeps.
+// The idle stages (OLED off, XBee sleep) run in that order, each after
+// its own timeout counted from the previous stage that's in use. Either
+// can be set to Never, which skips just that stage: the other still
+// happens, and a skipped stage adds no delay. So Off on Never with XBee
+// sleep set leaves the screen on while the radio sleeps.
+//
+// There is no dim stage: it saved only a few mA (an OLED draws for lit
+// pixels only, and contrast scales that), and the panels in use differ
+// too much at the bottom of their range for one dim level to look dim
+// rather than off on all of them.
 
 // What the OLED should currently be doing.
 enum class ScreenPower {
   kFull,  // At the user's brightness.
-  kDim,   // Dimmed well below it.
   kOff,
 };
 
@@ -44,7 +47,7 @@ struct PowerState {
   bool operator!=(const PowerState &other) const { return !(*this == other); }
 };
 
-// Short lowercase name for logging state changes, e.g. "dim" or
+// Short lowercase name for logging state changes, e.g. "full" or
 // "display off + XBee asleep".
 const char *powerStateName(const PowerState &state);
 
@@ -57,7 +60,7 @@ namespace PowerConfigOptions {
 // A timeout that never fires: that stage (or auto power-off) is skipped.
 constexpr int kNever = 0;
 
-// Cascade stage timeouts (dim / off / XBee-sleep) — each independently
+// Cascade stage timeouts (off / XBee-sleep) — each independently
 // one of these values.
 constexpr int kCascadeTimeoutsSec[] = {5, 10, 15, 30, 60, kNever};
 constexpr size_t kCascadeTimeoutCount =
@@ -75,14 +78,12 @@ constexpr size_t kPoweroffTimeoutCount =
 // to Never, so a device that's never had this configured behaves exactly
 // as it did before this feature existed, with a 5-minute auto power-off.
 struct PowerConfig {
-  int dimTimeoutSec = PowerConfigOptions::kNever;
   int offTimeoutSec = PowerConfigOptions::kNever;
   int xbeeSleepTimeoutSec = PowerConfigOptions::kNever;
   int autoPoweroffTimeoutSec = PowerConfigOptions::kPoweroffTimeoutsSec[1];
   // Brightness settings, edited from the Brightness menu rather than
   // Power Management but stored here with the rest. Not idle stages: they
-  // apply whatever the PowerState (the dim stage dims the screen below
-  // its setting; see screenDriveFor()). Percentages, see
+  // apply whatever the PowerState (see screenDriveFor()). Percentages, see
   // brightness_level.h.
   int ledBrightnessPercent = BrightnessLevel::kMinPercent;
   int screenBrightnessPercent = 80;
@@ -98,9 +99,10 @@ int nextPoweroffTimeoutSec(int currentSec);
 // Settings saved before the idle stages had a Never option also stored a
 // mode (0 always on, 1 dim only, 2 dim + OLED off, 3 dim + off + XBee
 // sleep) that switched stages on in order. Sets each stage that mode
-// left out to Never, so an updated controller keeps doing what it did.
-// Out-of-range modes match what the old code did with them: negative
-// left everything on, above 3 enabled every stage.
+// left out to Never, so an updated controller keeps doing what it did
+// (minus the dim stage, which no longer exists: modes 0 and 1 both leave
+// the screen on). Out-of-range modes match what the old code did with
+// them: negative left everything on, above 3 enabled every stage.
 void applyLegacyPowerMode(int legacyMode, PowerConfig *config);
 
 // Whether the XBee should be in pin sleep: in the XBee sleep stage, or

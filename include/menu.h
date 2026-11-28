@@ -71,8 +71,7 @@ enum class DroidOptionsRow {
 // One row of the Power Config screen — Up/Down select a row, Enter
 // cycles that row's value.
 enum class PowerConfigRow {
-  kDimTimeout = 0,
-  kOffTimeout,
+  kOffTimeout = 0,
   kXbeeSleepTimeout,
   kAutoPoweroffTimeout,
   kCount,

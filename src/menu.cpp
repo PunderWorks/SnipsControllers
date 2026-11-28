@@ -486,10 +486,6 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
     case MenuScreen::kPowerConfig:
       if (powerConfig_ != nullptr) {
         switch (selectedPowerConfigRow()) {
-          case PowerConfigRow::kDimTimeout:
-            powerConfig_->dimTimeoutSec =
-                nextCascadeTimeoutSec(powerConfig_->dimTimeoutSec);
-            break;
           case PowerConfigRow::kOffTimeout:
             powerConfig_->offTimeoutSec =
                 nextCascadeTimeoutSec(powerConfig_->offTimeoutSec);
@@ -1048,11 +1044,6 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
         const char *rowPrefix = "";
         const char *rowValue = "";
         switch (static_cast<PowerConfigRow>(i)) {
-          case PowerConfigRow::kDimTimeout:
-            rowPrefix = "OLED Dim: ";
-            formatTimeout(config.dimTimeoutSec, valueBuf, sizeof(valueBuf));
-            rowValue = valueBuf;
-            break;
           case PowerConfigRow::kOffTimeout:
             rowPrefix = "OLED Off: ";
             formatTimeout(config.offTimeoutSec, valueBuf, sizeof(valueBuf));

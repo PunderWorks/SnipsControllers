@@ -158,15 +158,12 @@ bool oledOnFor(const PowerState &state) {
 }
 
 // Applies a power state's OLED effects (see power_management.h) — called
-// only on change, not every tick. The drive follows the user's screen
-// brightness, lowered only in the dim stage (see screen_brightness.h).
+// only on change, not every tick.
 // The XBee's sleep follows the state too, but through setXbeeSleep() each
 // tick, since the low-battery countdown also controls it.
 void applyPowerState(const PowerState &state) {
   const bool oledShouldBeOn = oledOnFor(state);
   oledDisplay.setPowerOn(oledShouldBeOn);
-  oledDisplay.setDrive(screenDriveFor(powerConfig.screenBrightnessPercent,
-                                      state.screen == ScreenPower::kDim));
 
   // Coming back from OLED-off: the panel's GDRAM still has whatever was
   // last drawn before it powered off, which is fine for the operating
@@ -538,7 +535,7 @@ void setup() {
   // the LED check below; loop() then takes over with the status screen.
   if (oledDisplay.begin()) {
     oledDisplay.setDrive(
-        screenDriveFor(powerConfig.screenBrightnessPercent, /*dimmed=*/false));
+        screenDriveFor(powerConfig.screenBrightnessPercent));
     playBootScreen();
     constexpr unsigned long kBootCardMs = 300;  // a beat after the last snip
     delay(kBootCardMs);
@@ -771,8 +768,7 @@ void loop() {
     // A Brightness menu change shows immediately (the LED picks its new
     // level up on its next once-a-second refresh).
     oledDisplay.setDrive(
-        screenDriveFor(powerConfig.screenBrightnessPercent,
-                       previousPowerState.screen == ScreenPower::kDim));
+        screenDriveFor(powerConfig.screenBrightnessPercent));
     Serial.println("Power config saved.");
   }
 
@@ -788,7 +784,7 @@ void loop() {
 
   // Low-power mode's idea of "activity" — see activity.h. Buttons use
   // level (isPressed), not just the press edge, so holding one down
-  // doesn't let the screen dim out from under a long press.
+  // doesn't let the screen turn off under a long press.
   ActivityInputs activityInputs;
   for (size_t i = 0; i < Buttons::kCount; ++i) {
     if (buttonPanel.isPressed(i)) {
@@ -1065,7 +1061,7 @@ void loop() {
       // setXbeeSleep() above.
       oledDisplay.setPowerOn(true);
       oledDisplay.setDrive(
-          screenDriveFor(powerConfig.screenBrightnessPercent, /*dimmed=*/false));
+          screenDriveFor(powerConfig.screenBrightnessPercent));
     }
     ScreenBuffer countdownScreen;
     renderLowBatteryCountdownScreen(lowBatteryMonitor.secondsRemaining(),

@@ -7,61 +7,33 @@ void tearDown(void) {}
 
 void test_contrast_increases_every_step() {
   for (int percent = 20; percent <= 100; percent += 10) {
-    TEST_ASSERT_TRUE(screenDriveFor(percent, false).contrast >
-                     screenDriveFor(percent - 10, false).contrast);
+    TEST_ASSERT_TRUE(screenDriveFor(percent).contrast >
+                     screenDriveFor(percent - 10).contrast);
   }
 }
 
 void test_contrast_is_linear_up_to_full() {
-  TEST_ASSERT_EQUAL_HEX8(0x1A, screenDriveFor(10, false).contrast);
-  TEST_ASSERT_EQUAL_HEX8(0x80, screenDriveFor(50, false).contrast);
-  TEST_ASSERT_EQUAL_HEX8(0xFF, screenDriveFor(100, false).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0x1A, screenDriveFor(10).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0x80, screenDriveFor(50).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, screenDriveFor(100).contrast);
 }
 
 void test_default_80_percent_is_close_to_adafruit_default_contrast() {
   // Adafruit_SSD1306 sets 0xCF at begin(), the look before this setting.
-  TEST_ASSERT_EQUAL_HEX8(0xCC, screenDriveFor(80, false).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0xCC, screenDriveFor(80).contrast);
 }
 
-void test_undimmed_keeps_adafruit_precharge_and_vcomh() {
+void test_keeps_adafruit_precharge_and_vcomh() {
   for (int percent = 10; percent <= 100; percent += 10) {
-    const ScreenDrive drive = screenDriveFor(percent, false);
+    const ScreenDrive drive = screenDriveFor(percent);
     TEST_ASSERT_EQUAL_HEX8(0xF1, drive.precharge);
     TEST_ASSERT_EQUAL_HEX8(0x40, drive.vcomh);
   }
 }
 
-// Contrast 0 alone (all the dim stage used to do) was barely dimmer than
-// the normal look, so dim also lowers VCOMH.
-void test_dimmed_also_lowers_vcomh() {
-  const ScreenDrive dim = screenDriveFor(80, true);
-  TEST_ASSERT_EQUAL_HEX8(0x00, dim.contrast);
-  TEST_ASSERT_EQUAL_HEX8(0x00, dim.vcomh);
-}
-
-// Regression: dim also shortened precharge to one-clock phases (0x11),
-// which looked as dark as off on hardware. Dim keeps the normal
-// precharge so the screen stays readable.
-void test_dimmed_keeps_normal_precharge() {
-  TEST_ASSERT_EQUAL_HEX8(0xF1, screenDriveFor(80, true).precharge);
-  TEST_ASSERT_EQUAL_HEX8(screenDriveFor(80, false).precharge,
-                         screenDriveFor(80, true).precharge);
-}
-
-// Regression: waking from the dim stage restored Adafruit_SSD1306's fixed
-// default contrast, so a brightness setting would have been lost on wake.
-void test_dimmed_ignores_setting_and_undimmed_returns_to_it() {
-  const ScreenDrive dim = screenDriveFor(10, true);
-  for (int percent = 10; percent <= 100; percent += 10) {
-    TEST_ASSERT_TRUE(dim == screenDriveFor(percent, true));
-    TEST_ASSERT_FALSE(dim == screenDriveFor(percent, false));
-    TEST_ASSERT_TRUE(screenDriveFor(percent, false).contrast > dim.contrast);
-  }
-}
-
 void test_out_of_range_percent_is_clamped() {
-  TEST_ASSERT_EQUAL_HEX8(0xFF, screenDriveFor(999, false).contrast);
-  TEST_ASSERT_EQUAL_HEX8(0x1A, screenDriveFor(0, false).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0xFF, screenDriveFor(999).contrast);
+  TEST_ASSERT_EQUAL_HEX8(0x1A, screenDriveFor(0).contrast);
 }
 
 int main(int argc, char **argv) {
@@ -69,10 +41,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_contrast_increases_every_step);
   RUN_TEST(test_contrast_is_linear_up_to_full);
   RUN_TEST(test_default_80_percent_is_close_to_adafruit_default_contrast);
-  RUN_TEST(test_undimmed_keeps_adafruit_precharge_and_vcomh);
-  RUN_TEST(test_dimmed_also_lowers_vcomh);
-  RUN_TEST(test_dimmed_keeps_normal_precharge);
-  RUN_TEST(test_dimmed_ignores_setting_and_undimmed_returns_to_it);
+  RUN_TEST(test_keeps_adafruit_precharge_and_vcomh);
   RUN_TEST(test_out_of_range_percent_is_clamped);
   return UNITY_END();
 }

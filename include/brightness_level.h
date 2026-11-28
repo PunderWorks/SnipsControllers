@@ -4,7 +4,7 @@
 // shared by the screen and the status LED and adjusted from the
 // Brightness menu. Knows nothing about either device: 100% is each one's
 // own ceiling (see screenContrastFor() and ledBrightnessScale()), not
-// necessarily full hardware drive. There is no 0%; the dim tier and
+// necessarily full hardware drive. There is no 0%; the screen-off stage and
 // power-off handle "darker than the setting".
 namespace BrightnessLevel {
 

@@ -17,7 +17,6 @@ PowerConfig PowerConfigStore::load() {
     return config;
   }
 
-  config.dimTimeoutSec = prefs.getInt("dimSec", config.dimTimeoutSec);
   config.offTimeoutSec = prefs.getInt("offSec", config.offTimeoutSec);
   config.xbeeSleepTimeoutSec =
       prefs.getInt("xbeeSec", config.xbeeSleepTimeoutSec);
@@ -46,7 +45,7 @@ void PowerConfigStore::save(const PowerConfig &config) {
 
   // The Never timeouts now carry what the old mode did (see load()).
   prefs.remove("mode");
-  prefs.putInt("dimSec", config.dimTimeoutSec);
+  prefs.remove("dimSec");  // from the removed dim stage
   prefs.putInt("offSec", config.offTimeoutSec);
   prefs.putInt("xbeeSec", config.xbeeSleepTimeoutSec);
   prefs.putInt("offAllSec", config.autoPoweroffTimeoutSec);

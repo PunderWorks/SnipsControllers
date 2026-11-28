@@ -851,27 +851,27 @@ void test_power_config_up_down_wraps_over_rows() {
   menu.setPowerConfig(&config);
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
   menu.onEnter(0, 0, 0);  // -> kPowerConfig
-  TEST_ASSERT_TRUE(PowerConfigRow::kDimTimeout ==
+  TEST_ASSERT_TRUE(PowerConfigRow::kOffTimeout ==
                    menu.selectedPowerConfigRow());
 
   menu.onUp();  // wraps to the last row
   TEST_ASSERT_TRUE(PowerConfigRow::kAutoPoweroffTimeout ==
                    menu.selectedPowerConfigRow());
   menu.onDown();
-  TEST_ASSERT_TRUE(PowerConfigRow::kDimTimeout ==
+  TEST_ASSERT_TRUE(PowerConfigRow::kOffTimeout ==
                    menu.selectedPowerConfigRow());
 }
 
-void test_power_config_enter_cycles_dim_timeout_row() {
+void test_power_config_enter_cycles_off_timeout_row() {
   MenuController menu;
   PowerConfig config;
-  config.dimTimeoutSec = 5;
+  config.offTimeoutSec = 5;
   menu.setPowerConfig(&config);
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: dim timeout
+  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: off timeout
 
   menu.onEnter(0, 0, 0);
-  TEST_ASSERT_EQUAL_INT(10, config.dimTimeoutSec);
+  TEST_ASSERT_EQUAL_INT(10, config.offTimeoutSec);
   TEST_ASSERT_TRUE(menu.consumePowerConfigChanged());
   TEST_ASSERT_FALSE(menu.consumePowerConfigChanged());
 }
@@ -879,21 +879,16 @@ void test_power_config_enter_cycles_dim_timeout_row() {
 void test_power_config_cascade_rows_cycle_through_never() {
   MenuController menu;
   PowerConfig config;
-  config.dimTimeoutSec = 60;
   config.offTimeoutSec = 60;
   config.xbeeSleepTimeoutSec = 60;
   menu.setPowerConfig(&config);
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: dim timeout
+  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: off timeout
 
-  menu.onEnter(0, 0, 0);
-  TEST_ASSERT_EQUAL_INT(PowerConfigOptions::kNever, config.dimTimeoutSec);
-  menu.onEnter(0, 0, 0);  // wraps back to the shortest
-  TEST_ASSERT_EQUAL_INT(5, config.dimTimeoutSec);
-
-  menu.onDown();  // off
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_EQUAL_INT(PowerConfigOptions::kNever, config.offTimeoutSec);
+  menu.onEnter(0, 0, 0);  // wraps back to the shortest
+  TEST_ASSERT_EQUAL_INT(5, config.offTimeoutSec);
   menu.onDown();  // XBee sleep
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_EQUAL_INT(PowerConfigOptions::kNever,
@@ -1058,7 +1053,7 @@ void test_left_right_do_nothing_outside_brightness() {
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
   menu.onEnter(0, 0, 0);  // -> kPowerConfig
   menu.onRight();
-  TEST_ASSERT_TRUE(PowerConfigRow::kDimTimeout ==
+  TEST_ASSERT_TRUE(PowerConfigRow::kOffTimeout ==
                    menu.selectedPowerConfigRow());
   TEST_ASSERT_EQUAL(80, config.screenBrightnessPercent);
   TEST_ASSERT_EQUAL(10, config.ledBrightnessPercent);
@@ -1441,7 +1436,6 @@ void test_has_current_droid_false_until_a_name_is_set() {
 void test_render_power_config_shows_rows_and_selection() {
   MenuController menu;
   PowerConfig config;
-  config.dimTimeoutSec = 10;
   config.offTimeoutSec = PowerConfigOptions::kNever;
   config.xbeeSleepTimeoutSec = 30;
   config.autoPoweroffTimeoutSec = 300;
@@ -1449,15 +1443,15 @@ void test_render_power_config_shows_rows_and_selection() {
   ScreenBuffer screen;
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
   menu.onEnter(0, 0, 0);  // -> kPowerConfig
-  menu.onDown();          // select row 1 (off timeout)
+  menu.onDown();          // select row 1 (XBee sleep)
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Power Management", screen.line(0));
-  TEST_ASSERT_EQUAL_STRING("  OLED Dim: 10s", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("> OLED Off: Never", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("  XBee sleep: 30s", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("  Auto off: 5m", screen.line(4));
-  // No Mode row any more; LED brightness moved to the Brightness screen.
-  TEST_ASSERT_EQUAL_STRING("", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("  OLED Off: Never", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> XBee sleep: 30s", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Auto off: 5m", screen.line(3));
+  // No dim row (the dim stage was removed), no Mode row; LED brightness
+  // is on the Brightness screen.
+  TEST_ASSERT_EQUAL_STRING("", screen.line(4));
 }
 
 void test_render_power_config_without_config_shows_defaults() {
@@ -1466,10 +1460,9 @@ void test_render_power_config_without_config_shows_defaults() {
   selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
   menu.onEnter(0, 0, 0);  // -> kPowerConfig
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("> OLED Dim: Never", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("  OLED Off: Never", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("  XBee sleep: Never", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("  Auto off: 5m", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("> OLED Off: Never", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  XBee sleep: Never", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Auto off: 5m", screen.line(3));
 }
 
 void test_render_brightness_shows_rows_and_selection() {
@@ -2159,7 +2152,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_display_config_enter_without_layout_is_noop);
   RUN_TEST(test_display_config_back_returns_to_main_menu);
   RUN_TEST(test_power_config_up_down_wraps_over_rows);
-  RUN_TEST(test_power_config_enter_cycles_dim_timeout_row);
+  RUN_TEST(test_power_config_enter_cycles_off_timeout_row);
   RUN_TEST(test_power_config_cascade_rows_cycle_through_never);
   RUN_TEST(test_power_config_enter_cycles_auto_poweroff_row_through_minute_options);
   RUN_TEST(test_power_config_enter_without_config_is_noop);
