@@ -31,6 +31,7 @@
 #include "screen_brightness.h"
 #include "sequence_banner.h"
 #include "serial_command.h"
+#include "shutdown_screen.h"
 #include "snips_logo_bitmap.h"
 #include "status_led.h"
 #include "status_screen.h"
@@ -249,15 +250,19 @@ RgbColor statusColor(SystemState state) {
 }
 
 // Notifies Amidala this controller is powering off intentionally (so it
-// doesn't wait out a stale-connection timeout), shows a brief message,
-// then cuts power. Capped total duration (a few hundred ms) so a
+// doesn't wait out a stale-connection timeout), plays the goodbye
+// animation (shutdown_screen.h) if `animate`, then cuts power. Capped
+// total duration (about 1.3 s animated, 300 ms otherwise) so a
 // non-responsive radio can't hang the shutdown indefinitely.
-void performGracefulShutdown() {
+void performGracefulShutdown(bool animate) {
   Serial.println("Shutting down...");
 
-  ScreenBuffer shutdownScreen;
-  shutdownScreen.setLine(0, "Powering Off...");
-  showText(shutdownScreen);
+  FrameBuffer frame;
+  if (animate) {
+    oledDisplay.setPowerOn(true);
+    ShutdownScreen::renderFrame(0, &frame);
+    oledDisplay.render(frame);
+  }
 
   // Wake the XBee if it's asleep (XBee sleep stage, or the low-battery
   // countdown), or the shutdown packets below never leave. The retry
@@ -277,6 +282,19 @@ void performGracefulShutdown() {
       xbeeControl.sendPacket(buf, static_cast<uint16_t>(length));
     }
     delay(kShutdownRetryDelayMs);
+  }
+
+  // The packets went out while the goodbye card was up; hold it for the
+  // rest of its time, then play the collapse.
+  if (animate) {
+    const unsigned long sentMs = kShutdownRetries * kShutdownRetryDelayMs;
+    const unsigned long cardMs = ShutdownScreen::frameDurationMs(0);
+    if (cardMs > sentMs) delay(cardMs - sentMs);
+    for (int i = 1; i < ShutdownScreen::frameCount(); ++i) {
+      ShutdownScreen::renderFrame(i, &frame);
+      oledDisplay.render(frame);
+      delay(ShutdownScreen::frameDurationMs(i));
+    }
   }
 
   // Off before the spin below: the rail can stay up for seconds while the
@@ -561,7 +579,7 @@ void loop() {
       digitalRead(PinAssignment::kPowerButtonSense) == LOW;
 
   if (powerOffDetector.update(powerButtonHeld, now)) {
-    performGracefulShutdown();  // never returns
+    performGracefulShutdown(/*animate=*/true);  // never returns
   }
 
   // Read every tick (not just on the telemetry throttle below) — the menu
@@ -808,7 +826,9 @@ void loop() {
 
   if (powerManager.consumeShouldPowerOff()) {
     Serial.println("Idle timeout reached: powering off.");
-    performGracefulShutdown();  // never returns
+    // Usually with the screen already off: don't light it up just to say
+    // goodbye to nobody.
+    performGracefulShutdown(oledOnFor(currentPowerState));  // never returns
   }
 
   // Smoothed, with hysteresis, so the reported percent doesn't flicker
@@ -823,7 +843,7 @@ void loop() {
   lowBatteryMonitor.update(batteryPercent,
                            chargeState == ChargeState::kCharging, now);
   if (lowBatteryMonitor.consumeShouldPowerOff()) {
-    performGracefulShutdown();  // never returns
+    performGracefulShutdown(/*animate=*/true);  // never returns
   }
 
   const bool inLowBatteryCountdown = lowBatteryMonitor.isInShutdownCountdown();
