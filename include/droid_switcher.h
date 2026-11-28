@@ -1,13 +1,19 @@
 #pragma once
 
+#include "droid_store.h"
+
 // Abstraction over "the ability to control network membership on the
-// XBee module" — leave the current network, set a new PAN ID, and
-// rejoin. XbeeControl (xbee_control.h) is the real, hardware-dependent
+// XBee module" — leave the current network, set encryption and a new PAN
+// ID, and rejoin. XbeeControl (xbee_control.h) is the real, hardware-dependent
 // implementation; tests use a fake.
 class XbeeTransport {
  public:
   virtual ~XbeeTransport() = default;
   virtual bool leaveNetwork() = 0;
+  // EE (on/off) and, when enabled, KY. linkKeyHex is the full 32-digit
+  // key (link_key.h) and ignored when disabled. Not committed until
+  // setPanId()'s WR.
+  virtual bool setEncryption(bool enabled, const char *linkKeyHex) = 0;
   virtual bool setPanId(const char *panId) = 0;
   virtual bool rejoinNetwork() = 0;
 };
@@ -15,7 +21,9 @@ class XbeeTransport {
 enum class DroidSwitchResult {
   kSuccess,
   kInvalidPanId,
+  kInvalidLinkKey,
   kLeaveFailed,
+  kSetEncryptionFailed,
   kSetPanFailed,
   kRejoinFailed,
   kNoTransport,
@@ -27,10 +35,13 @@ enum class DroidSwitchResult {
 // XbeeControl itself is hardware-dependent and excluded from that build.
 class DroidSwitcher {
  public:
-  // panId may be short ("4133") — it's normalized to the full 16-digit
-  // form (see pan_id.h) before reaching the transport, and rejected with
-  // kInvalidPanId (before touching the network) if it isn't valid hex.
-  // transport may be null (returns kNoTransport without touching it).
-  static DroidSwitchResult switchTo(const char *panId,
+  // Leave, set encryption (EE, and KY when encrypted), set the PAN ID
+  // (which commits with WR), rejoin. The PAN ID and link key may be short
+  // ("4133") — they're normalized to full width (pan_id.h, link_key.h)
+  // before reaching the transport. An invalid PAN ID, or an invalid or
+  // missing key on an encrypted droid, is rejected (kInvalidPanId /
+  // kInvalidLinkKey) before touching the network. transport may be null
+  // (returns kNoTransport without touching it).
+  static DroidSwitchResult switchTo(const DroidEntry &droid,
                                     XbeeTransport *transport);
 };

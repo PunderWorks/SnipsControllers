@@ -10,7 +10,16 @@ const DroidEntry &DroidStore::at(size_t index) const {
   return index < count_ ? entries_[index] : kEmptyEntry;
 }
 
-bool DroidStore::add(const char *name, const char *panId) {
+namespace {
+void copyLinkKey(DroidEntry *entry, const char *linkKey) {
+  std::strncpy(entry->linkKey, linkKey != nullptr ? linkKey : "",
+               DroidEntry::kMaxLinkKeyLength);
+  entry->linkKey[DroidEntry::kMaxLinkKeyLength] = '\0';
+}
+}  // namespace
+
+bool DroidStore::add(const char *name, const char *panId, bool encrypted,
+                     const char *linkKey) {
   if (count_ >= kMaxDroids) {
     return false;
   }
@@ -19,7 +28,21 @@ bool DroidStore::add(const char *name, const char *panId) {
   entry.name[DroidEntry::kMaxNameLength] = '\0';
   std::strncpy(entry.panId, panId, DroidEntry::kMaxPanIdLength);
   entry.panId[DroidEntry::kMaxPanIdLength] = '\0';
+  entry.encrypted = encrypted;
+  copyLinkKey(&entry, linkKey);
   ++count_;
+  return true;
+}
+
+bool DroidStore::setEncrypted(size_t index, bool encrypted) {
+  if (index >= count_) return false;
+  entries_[index].encrypted = encrypted;
+  return true;
+}
+
+bool DroidStore::setLinkKey(size_t index, const char *linkKey) {
+  if (index >= count_) return false;
+  copyLinkKey(&entries_[index], linkKey);
   return true;
 }
 

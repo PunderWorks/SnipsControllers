@@ -7,6 +7,7 @@
 #include "brightness_level.h"
 #include "buttons.h"
 #include "firmware_version.h"
+#include "link_key.h"
 
 namespace {
 // A 64-bit all-zero PAN ID — Digi's convention for "unconfigured," used
@@ -120,6 +121,16 @@ void MenuController::onUp() {
     case MenuScreen::kManageDroidsEnterPanId:
       panIdEntry_.scrollPrev();
       break;
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      linkKeyEntry_.scrollPrev();
+      break;
+    case MenuScreen::kManageDroidsEnterEncryption:
+      encryptionChoiceOn_ = !encryptionChoiceOn_;
+      break;
+    case MenuScreen::kManageDroidsOptions:
+      droidOptionsRowIndex_ = wrapIndex(
+          droidOptionsRowIndex_ - 1, static_cast<int>(DroidOptionsRow::kCount));
+      break;
     case MenuScreen::kDisplayConfig:
       displayLayoutIndex_ = wrapIndex(displayLayoutIndex_ - 1,
                                       static_cast<int>(StatusLayout::kCount));
@@ -162,6 +173,16 @@ void MenuController::onDown() {
       break;
     case MenuScreen::kManageDroidsEnterPanId:
       panIdEntry_.scrollNext();
+      break;
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      linkKeyEntry_.scrollNext();
+      break;
+    case MenuScreen::kManageDroidsEnterEncryption:
+      encryptionChoiceOn_ = !encryptionChoiceOn_;
+      break;
+    case MenuScreen::kManageDroidsOptions:
+      droidOptionsRowIndex_ = wrapIndex(
+          droidOptionsRowIndex_ + 1, static_cast<int>(DroidOptionsRow::kCount));
       break;
     case MenuScreen::kDisplayConfig:
       displayLayoutIndex_ = wrapIndex(displayLayoutIndex_ + 1,
@@ -225,12 +246,24 @@ void MenuController::onBack() {
       screen_ = MenuScreen::kInactive;
       break;
     case MenuScreen::kSwitchDroidList:
-    case MenuScreen::kSwitchDroidResult:
     case MenuScreen::kManageDroidsList:
       screen_ = MenuScreen::kMainMenu;
       break;
-    case MenuScreen::kManageDroidsDeleteConfirm:
+    case MenuScreen::kSwitchDroidResult:
+      screen_ = switchResultReturn_;
+      break;
+    case MenuScreen::kManageDroidsOptions:
+    case MenuScreen::kManageDroidsEnterEncryption:
       screen_ = MenuScreen::kManageDroidsList;
+      break;
+    case MenuScreen::kManageDroidsDeleteConfirm:
+      screen_ = MenuScreen::kManageDroidsOptions;
+      break;
+    // Cancels: editing returns to the droid's options, unchanged; adding
+    // drops the whole new droid, same as Back on the name or PAN ID.
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      screen_ = editingLinkKey_ ? MenuScreen::kManageDroidsOptions
+                                : MenuScreen::kManageDroidsList;
       break;
     // Bumper always means "go back," same as every other screen — it
     // used to backspace one character at a time first and only actually
@@ -336,16 +369,17 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
         const DroidEntry &target = droidStore_.at(droidListIndex_);
-        lastSwitchResult_ = DroidSwitcher::switchTo(target.panId, xbeeTransport_);
+        lastSwitchResult_ = DroidSwitcher::switchTo(target, xbeeTransport_);
         if (lastSwitchResult_ == DroidSwitchResult::kSuccess) {
           setCurrentDroidName(target.name);
         }
+        switchResultReturn_ = MenuScreen::kMainMenu;
         screen_ = MenuScreen::kSwitchDroidResult;
       }
       break;
 
     case MenuScreen::kSwitchDroidResult:
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = switchResultReturn_;
       break;
 
     case MenuScreen::kManageDroidsList:
@@ -354,7 +388,8 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
                          DroidEntry::kMaxNameLength);
         screen_ = MenuScreen::kManageDroidsEnterName;
       } else if (droidStore_.count() > 0) {
-        screen_ = MenuScreen::kManageDroidsDeleteConfirm;
+        droidOptionsRowIndex_ = 0;
+        screen_ = MenuScreen::kManageDroidsOptions;
       }
       break;
 
@@ -377,11 +412,29 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
                             DroidEntry::kMaxPanIdLength);
           break;
         }
+        encryptionChoiceOn_ = false;
+        screen_ = MenuScreen::kManageDroidsEnterEncryption;
+      }
+      break;
+
+    case MenuScreen::kManageDroidsEnterEncryption:
+      if (encryptionChoiceOn_) {
+        startLinkKeyEntry(/*editing=*/false);
+      } else {
         droidStore_.add(nameEntry_.text(), panIdEntry_.text());
         droidStoreChanged_ = true;
         droidListIndex_ = 0;
         screen_ = MenuScreen::kManageDroidsList;
       }
+      break;
+
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      linkKeyEntry_.commitChar();
+      if (linkKeyEntry_.done()) finishLinkKeyEntry();
+      break;
+
+    case MenuScreen::kManageDroidsOptions:
+      onDroidOptionsEnter();
       break;
 
     case MenuScreen::kManageDroidsDeleteConfirm:
@@ -497,8 +550,11 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       // should sit disconnected until the user explicitly picks a new
       // droid, not auto-associate with whatever it can find. Everything
       // else about the radio (SL, etc.) is untouched.
+      // Encryption goes back to the module's default (off) too; the PAN ID
+      // write's WR commits both.
       if (xbeeTransport_ != nullptr) {
         xbeeTransport_->leaveNetwork();
+        xbeeTransport_->setEncryption(false, nullptr);
         xbeeTransport_->setPanId(kClearedPanId);
       }
       setCurrentDroidName(kNoDroidName);
@@ -507,6 +563,76 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
 
     case MenuScreen::kInactive:
       break;
+  }
+}
+
+void MenuController::startLinkKeyEntry(bool editing) {
+  editingLinkKey_ = editing;
+  linkKeyEntry_.reset(TextEntryWidget::CharSet::kHex,
+                      DroidEntry::kMaxLinkKeyLength);
+  screen_ = MenuScreen::kManageDroidsEnterLinkKey;
+}
+
+// An empty or all-zero key isn't a usable key (see link_key.h), so entry
+// starts over, the same way an empty PAN ID does.
+void MenuController::finishLinkKeyEntry() {
+  char normalized[LinkKey::kHexLength + 1];
+  if (!LinkKey::normalize(linkKeyEntry_.text(), normalized)) {
+    linkKeyEntry_.reset(TextEntryWidget::CharSet::kHex,
+                        DroidEntry::kMaxLinkKeyLength);
+    return;
+  }
+  if (editingLinkKey_) {
+    droidStore_.setLinkKey(droidListIndex_, linkKeyEntry_.text());
+    droidStore_.setEncrypted(droidListIndex_, true);
+    finishDroidEdit();
+  } else {
+    droidStore_.add(nameEntry_.text(), panIdEntry_.text(), true,
+                    linkKeyEntry_.text());
+    droidStoreChanged_ = true;
+    droidListIndex_ = 0;
+    screen_ = MenuScreen::kManageDroidsList;
+  }
+}
+
+void MenuController::onDroidOptionsEnter() {
+  const DroidEntry &droid = droidStore_.at(droidListIndex_);
+  switch (selectedDroidOptionsRow()) {
+    case DroidOptionsRow::kEncryption:
+      if (droid.encrypted) {
+        droidStore_.setEncrypted(droidListIndex_, false);
+        finishDroidEdit();
+      } else if (droid.linkKey[0] != '\0') {
+        droidStore_.setEncrypted(droidListIndex_, true);
+        finishDroidEdit();
+      } else {
+        startLinkKeyEntry(/*editing=*/true);
+      }
+      break;
+    case DroidOptionsRow::kLinkKey:
+      startLinkKeyEntry(/*editing=*/true);
+      break;
+    case DroidOptionsRow::kDelete:
+      screen_ = MenuScreen::kManageDroidsDeleteConfirm;
+      break;
+    case DroidOptionsRow::kCount:
+      break;
+  }
+}
+
+// Saves an edited droid. If it's the droid currently in use, the radio
+// gets the new settings now (the result shows on the Switch Droid result
+// screen, which returns here); any other droid picks them up the next
+// time it's switched to.
+void MenuController::finishDroidEdit() {
+  droidStoreChanged_ = true;
+  const DroidEntry &droid = droidStore_.at(droidListIndex_);
+  if (hasCurrentDroid() && std::strcmp(droid.name, currentDroidName_) == 0) {
+    lastSwitchResult_ = DroidSwitcher::switchTo(droid, xbeeTransport_);
+    switchResultReturn_ = MenuScreen::kManageDroidsOptions;
+    screen_ = MenuScreen::kSwitchDroidResult;
+  } else {
+    screen_ = MenuScreen::kManageDroidsOptions;
   }
 }
 
@@ -659,11 +785,40 @@ void formatTimeout(int totalSeconds, char *out, size_t outCapacity) {
   }
 }
 
+// Up to 32 hex digits don't fit on one line, so the key is shown in two
+// halves with the character being picked on its own line.
+void renderLinkKeyEntry(const MenuController &menu, ScreenBuffer *screen) {
+  const TextEntryWidget &entry = menu.linkKeyEntry();
+  screen->setLine(0, menu.editingLinkKey() ? "Set Link Key (hex)"
+                                           : "Add Droid: Key (hex)");
+  constexpr size_t kHalf = DroidEntry::kMaxLinkKeyLength / 2;
+  char half[kHalf + 1];
+  std::snprintf(half, sizeof(half), "%s", entry.text());
+  screen->setLine(1, half);
+  screen->setLine(2, entry.length() > kHalf ? entry.text() + kHalf : "");
+  char line[ScreenBuffer::kMaxLineLength + 1];
+  if (entry.isDoneSelected()) {
+    std::snprintf(line, sizeof(line), "Next: [DONE]");
+  } else {
+    std::snprintf(line, sizeof(line), "Next: [%c]", entry.currentChar());
+  }
+  screen->setLine(3, line);
+  std::snprintf(line, sizeof(line), "%u/%u digits",
+                static_cast<unsigned>(entry.length()),
+                static_cast<unsigned>(DroidEntry::kMaxLinkKeyLength));
+  screen->setLine(4, line);
+  screen->setLine(5, "Up/Down: digit");
+  screen->setLine(6, "Click: next");
+  screen->setLine(7, "Back: cancel");
+}
+
 const char *switchResultText(DroidSwitchResult result) {
   switch (result) {
     case DroidSwitchResult::kSuccess: return "Success!";
     case DroidSwitchResult::kInvalidPanId: return "Invalid PAN ID";
+    case DroidSwitchResult::kInvalidLinkKey: return "Invalid link key";
     case DroidSwitchResult::kLeaveFailed: return "Leave failed";
+    case DroidSwitchResult::kSetEncryptionFailed: return "Set key failed";
     case DroidSwitchResult::kSetPanFailed: return "Set PAN failed";
     case DroidSwitchResult::kRejoinFailed: return "Rejoin failed";
     case DroidSwitchResult::kNoTransport: return "No XBee link";
@@ -772,6 +927,38 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       screen->setLine(3, "Click: next");
       screen->setLine(4, "Back: delete/exit");
       break;
+
+    case MenuScreen::kManageDroidsEnterEncryption:
+      screen->setLine(0, "Add Droid: Encrypt");
+      screen->setLine(1, menu.encryptionChoiceOn() ? "  Off" : "> Off");
+      screen->setLine(2, menu.encryptionChoiceOn() ? "> On" : "  On");
+      screen->setLine(4, "Needs the same link");
+      screen->setLine(5, "key on the droid");
+      screen->setLine(7, "Click: choose");
+      break;
+
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      renderLinkKeyEntry(menu, screen);
+      break;
+
+    case MenuScreen::kManageDroidsOptions: {
+      const DroidEntry &droid =
+          menu.droidStore().at(menu.selectedDroidListIndex());
+      screen->setLine(0, droid.name);
+      const int selected = static_cast<int>(menu.selectedDroidOptionsRow());
+      char line[ScreenBuffer::kMaxLineLength + 1];
+      std::snprintf(line, sizeof(line), "%sEncryption: %s",
+                    selected == 0 ? "> " : "  ", droid.encrypted ? "On" : "Off");
+      screen->setLine(1, line);
+      std::snprintf(line, sizeof(line), "%sSet link key",
+                    selected == 1 ? "> " : "  ");
+      screen->setLine(2, line);
+      std::snprintf(line, sizeof(line), "%sDelete",
+                    selected == 2 ? "> " : "  ");
+      screen->setLine(3, line);
+      screen->setLine(5, droid.linkKey[0] != '\0' ? "Key: set" : "Key: not set");
+      break;
+    }
 
     case MenuScreen::kManageDroidsDeleteConfirm:
       screen->setLine(0, "Delete Droid?");

@@ -87,6 +87,58 @@ void test_find_by_pan_id_returns_false_when_absent() {
   TEST_ASSERT_EQUAL_INT(99, index);
 }
 
+void test_add_defaults_to_no_encryption() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_FALSE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("", store.at(0).linkKey);
+}
+
+void test_add_with_encryption_and_key() {
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "C0FFEE");
+  TEST_ASSERT_TRUE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE", store.at(0).linkKey);
+}
+
+void test_link_key_is_truncated_to_32_digits() {
+  DroidStore store;
+  store.add("R2", "1", true, "0123456789ABCDEF0123456789ABCDEFFF");
+  TEST_ASSERT_EQUAL_STRING("0123456789ABCDEF0123456789ABCDEF",
+                           store.at(0).linkKey);
+}
+
+void test_set_encrypted_and_link_key() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_TRUE(store.setLinkKey(0, "ABCD"));
+  TEST_ASSERT_TRUE(store.setEncrypted(0, true));
+  TEST_ASSERT_TRUE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("ABCD", store.at(0).linkKey);
+  TEST_ASSERT_TRUE(store.setEncrypted(0, false));
+  TEST_ASSERT_FALSE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("ABCD", store.at(0).linkKey);  // kept
+  TEST_ASSERT_TRUE(store.setLinkKey(0, nullptr));
+  TEST_ASSERT_EQUAL_STRING("", store.at(0).linkKey);
+}
+
+void test_set_encryption_out_of_range_is_noop() {
+  DroidStore store;
+  TEST_ASSERT_FALSE(store.setEncrypted(0, true));
+  TEST_ASSERT_FALSE(store.setLinkKey(3, "AB"));
+}
+
+void test_remove_keeps_each_droids_encryption() {
+  DroidStore store;
+  store.add("A", "1", true, "AA");
+  store.add("B", "2", false, nullptr);
+  store.add("C", "3", true, "CC");
+  store.remove(1);
+  TEST_ASSERT_EQUAL_STRING("C", store.at(1).name);
+  TEST_ASSERT_TRUE(store.at(1).encrypted);
+  TEST_ASSERT_EQUAL_STRING("CC", store.at(1).linkKey);
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_starts_empty);
@@ -99,5 +151,11 @@ int main(int argc, char **argv) {
   RUN_TEST(test_remove_out_of_range_is_noop);
   RUN_TEST(test_find_by_pan_id_matches_short_saved_id_against_padded_query);
   RUN_TEST(test_find_by_pan_id_returns_false_when_absent);
+  RUN_TEST(test_add_defaults_to_no_encryption);
+  RUN_TEST(test_add_with_encryption_and_key);
+  RUN_TEST(test_link_key_is_truncated_to_32_digits);
+  RUN_TEST(test_set_encrypted_and_link_key);
+  RUN_TEST(test_set_encryption_out_of_range_is_noop);
+  RUN_TEST(test_remove_keeps_each_droids_encryption);
   return UNITY_END();
 }

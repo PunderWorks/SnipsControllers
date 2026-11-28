@@ -25,6 +25,7 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   void begin() { link_.begin(); }
 
   bool leaveNetwork() override;
+  bool setEncryption(bool enabled, const char *linkKeyHex) override;
   bool setPanId(const char *panId) override;
   bool rejoinNetwork() override;
 
