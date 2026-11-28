@@ -85,6 +85,7 @@ enum class PowerConfigRow {
 enum class BrightnessRow {
   kScreen = 0,
   kLed,
+  kDim,  // the dim stage's level; previewed on screen while selected
   kCount,
 };
 
@@ -267,6 +268,12 @@ class MenuController {
   // changes through consumePowerConfigChanged().
   BrightnessRow selectedBrightnessRow() const {
     return static_cast<BrightnessRow>(brightnessRowIndex_);
+  }
+  // True while the Brightness screen's Dim row is selected, so the screen
+  // shows that level live (see screenShouldDim()).
+  bool previewingDim() const {
+    return screen_ == MenuScreen::kBrightness &&
+           selectedBrightnessRow() == BrightnessRow::kDim;
   }
 
   // Stick deadzone: unlike Display/Power Config, this isn't an

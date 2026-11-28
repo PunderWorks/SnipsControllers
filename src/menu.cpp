@@ -230,6 +230,9 @@ void MenuController::stepSelectedBrightness(int (*step)(int percent)) {
     case BrightnessRow::kLed:
       percent = &powerConfig_->ledBrightnessPercent;
       break;
+    case BrightnessRow::kDim:
+      percent = &powerConfig_->dimBrightnessPercent;
+      break;
     case BrightnessRow::kCount:
       return;
   }
@@ -1101,6 +1104,10 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
             rowPrefix = "LED: ";
             rowPercent = config.ledBrightnessPercent;
             break;
+          case BrightnessRow::kDim:
+            rowPrefix = "Dim: ";
+            rowPercent = config.dimBrightnessPercent;
+            break;
           case BrightnessRow::kCount:
             break;
         }
@@ -1113,7 +1120,8 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
                       rowPrefix, BrightnessLevel::sanitize(rowPercent));
         screen->setLine(1 + i, line);
       }
-      screen->setLine(4, "Left/Right: change");
+      screen->setLine(5, "Left/Right: change");
+      if (menu.previewingDim()) screen->setLine(6, "(showing dim level)");
       break;
     }
 

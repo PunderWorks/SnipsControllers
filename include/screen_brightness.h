@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "power_management.h"
+
 // The SSD1306 drive settings for a screen brightness. Knows nothing about
 // the real display — OledDisplay::setDrive() sends them.
 struct ScreenDrive {
@@ -13,18 +15,29 @@ struct ScreenDrive {
     return contrast == other.contrast && precharge == other.precharge &&
            vcomh == other.vcomh;
   }
+  bool operator!=(const ScreenDrive &other) const { return !(*this == other); }
 };
 
-// The drive for a screen brightness percentage (see brightness_level.h).
-// Contrast scales linearly up to 0xFF at 100%; the default, 80%, is close
-// to the 0xCF that Adafruit_SSD1306 sets at begin(), so the default look
-// is about unchanged. Precharge and VCOMH stay at Adafruit_SSD1306's
-// internal-charge-pump values, so the setting is contrast alone.
+// The drive for the screen brightness setting (see brightness_level.h),
+// or, when `dimmed`, for the dim level setting.
 //
-// Low-power mode's dim stage ignores the setting: contrast 0 alone still
-// looked fairly bright (Adafruit_SSD1306::dim() does only that), so dim
-// also drops VCOMH to its lowest level. It keeps the normal precharge:
-// shortening that as well made dim look as dark as off. Waking returns to
-// the setting's own drive. An off-grid or out-of-range percentage is
-// sanitized first.
-ScreenDrive screenDriveFor(int brightnessPercent, bool dimmed);
+// Full: contrast scales linearly up to 0xFF at 100%; the default, 80%, is
+// close to the 0xCF that Adafruit_SSD1306 sets at begin(). Precharge and
+// VCOMH stay at Adafruit_SSD1306's internal-charge-pump values.
+//
+// Dim: panels differ a lot at the bottom of their range (on one, contrast
+// 0 alone still looked fairly bright; on another, contrast 0 with the
+// lowest VCOMH looked off), so the dim level is a setting, not a fixed
+// drive. Its ten steps get brighter one knob at a time: shortened
+// precharge and lowest VCOMH at 10%, the normal precharge from 30%, VCOMH
+// back up to normal by 50% (contrast 0 alone), then rising contrast. Dim
+// never gets brighter than the full setting's contrast. Off-grid or
+// out-of-range percentages are sanitized first.
+ScreenDrive screenDriveFor(int brightnessPercent, int dimPercent,
+                           bool dimmed);
+
+// Whether the screen should use its dim drive: in the dim idle stage, or
+// while the Brightness menu's Dim row is selected (a live preview), but
+// never during the low-battery countdown, which shows at full brightness.
+bool screenShouldDim(ScreenPower screen, bool previewingDim,
+                     bool inLowBatteryCountdown);

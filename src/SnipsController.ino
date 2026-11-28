@@ -153,20 +153,35 @@ void showOperatingScreen(bool onlyIfChanged = false) {
   statusFrameShown = true;
 }
 
+// The drive last sent to the OLED, so updateScreenDrive() only sends a
+// change.
+ScreenDrive appliedScreenDrive = {0, 0, 0};
+bool screenDriveApplied = false;
+
+// Sends the screen drive for the brightness settings, dimmed or not
+// (see screen_brightness.h), if it differs from what the panel has.
+void updateScreenDrive(bool dimmed) {
+  const ScreenDrive drive =
+      screenDriveFor(powerConfig.screenBrightnessPercent,
+                     powerConfig.dimBrightnessPercent, dimmed);
+  if (screenDriveApplied && drive == appliedScreenDrive) return;
+  oledDisplay.setDrive(drive);
+  appliedScreenDrive = drive;
+  screenDriveApplied = true;
+}
+
 bool oledOnFor(const PowerState &state) {
   return state.screen != ScreenPower::kOff;
 }
 
 // Applies a power state's OLED effects (see power_management.h) — called
-// only on change, not every tick. The drive follows the user's screen
-// brightness, lowered only in the dim stage (see screen_brightness.h).
-// The XBee's sleep follows the state too, but through setXbeeSleep() each
-// tick, since the low-battery countdown also controls it.
+// only on change, not every tick. The drive (full or dim) is set each tick
+// by updateScreenDrive(), since the Brightness menu's dim preview and the
+// low-battery countdown also decide it. The XBee's sleep follows the state
+// too, but through setXbeeSleep() each tick, for the same reason.
 void applyPowerState(const PowerState &state) {
   const bool oledShouldBeOn = oledOnFor(state);
   oledDisplay.setPowerOn(oledShouldBeOn);
-  oledDisplay.setDrive(screenDriveFor(powerConfig.screenBrightnessPercent,
-                                      state.screen == ScreenPower::kDim));
 
   // Coming back from OLED-off: the panel's GDRAM still has whatever was
   // last drawn before it powered off, which is fine for the operating
@@ -537,8 +552,7 @@ void setup() {
   // booting rather than just dark/unresponsive. The card stays up through
   // the LED check below; loop() then takes over with the status screen.
   if (oledDisplay.begin()) {
-    oledDisplay.setDrive(
-        screenDriveFor(powerConfig.screenBrightnessPercent, /*dimmed=*/false));
+    updateScreenDrive(/*dimmed=*/false);
     playBootScreen();
     constexpr unsigned long kBootCardMs = 300;  // a beat after the last snip
     delay(kBootCardMs);
@@ -768,11 +782,9 @@ void loop() {
   if (menuController.consumePowerConfigChanged()) {
     PowerConfigStore::save(powerConfig);
     powerManager.setConfig(powerConfig);
-    // A Brightness menu change shows immediately (the LED picks its new
-    // level up on its next once-a-second refresh).
-    oledDisplay.setDrive(
-        screenDriveFor(powerConfig.screenBrightnessPercent,
-                       previousPowerState.screen == ScreenPower::kDim));
+    // A Brightness menu change shows on the screen within this tick (see
+    // updateScreenDrive() below); the LED picks its new level up on its
+    // next once-a-second refresh.
     Serial.println("Power config saved.");
   }
 
@@ -849,6 +861,9 @@ void loop() {
 
   const bool inLowBatteryCountdown = lowBatteryMonitor.isInShutdownCountdown();
   setXbeeSleep(shouldXbeeSleep(currentPowerState, inLowBatteryCountdown));
+  updateScreenDrive(screenShouldDim(currentPowerState.screen,
+                                    menuController.previewingDim(),
+                                    inLowBatteryCountdown));
   // The gyro feeds the uplink and the Motion Test screen, so it runs only
   // while uplinks go out or that screen is open (about 0.4 mA); with it
   // off the IMU is back in the low-power mode wake-on-motion was tuned in.
@@ -1060,12 +1075,10 @@ void loop() {
   // is a non-issue.
   if (inLowBatteryCountdown) {
     if (!wasInLowBatteryCountdown) {
-      // Force the OLED on, at the user's full brightness, regardless of
-      // the current power state. The XBee is already asleep: see
-      // setXbeeSleep() above.
+      // Force the OLED on regardless of the current power state; it's at
+      // full brightness already (see updateScreenDrive() above). The XBee
+      // is already asleep: see setXbeeSleep() above.
       oledDisplay.setPowerOn(true);
-      oledDisplay.setDrive(
-          screenDriveFor(powerConfig.screenBrightnessPercent, /*dimmed=*/false));
     }
     ScreenBuffer countdownScreen;
     renderLowBatteryCountdownScreen(lowBatteryMonitor.secondsRemaining(),

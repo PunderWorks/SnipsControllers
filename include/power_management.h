@@ -86,6 +86,10 @@ struct PowerConfig {
   // brightness_level.h.
   int ledBrightnessPercent = BrightnessLevel::kMinPercent;
   int screenBrightnessPercent = 80;
+  // How bright the dim stage is (see screenDriveFor()). 60% is a guess
+  // between what looked too bright and too dark on the panels tried so
+  // far; set it per controller from the Brightness menu.
+  int dimBrightnessPercent = 60;
 };
 
 // Cycles to the next value in a fixed option list, wrapping around —

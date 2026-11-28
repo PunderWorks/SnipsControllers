@@ -33,6 +33,8 @@ PowerConfig PowerConfigStore::load() {
       prefs.getInt("ledPct", config.ledBrightnessPercent));
   config.screenBrightnessPercent = BrightnessLevel::sanitize(
       prefs.getInt("scrPct", config.screenBrightnessPercent));
+  config.dimBrightnessPercent = BrightnessLevel::sanitize(
+      prefs.getInt("dimPct", config.dimBrightnessPercent));
   prefs.end();
 
   return config;
@@ -52,5 +54,6 @@ void PowerConfigStore::save(const PowerConfig &config) {
   prefs.putInt("offAllSec", config.autoPoweroffTimeoutSec);
   prefs.putInt("ledPct", config.ledBrightnessPercent);
   prefs.putInt("scrPct", config.screenBrightnessPercent);
+  prefs.putInt("dimPct", config.dimBrightnessPercent);
   prefs.end();
 }

@@ -953,10 +953,41 @@ void test_brightness_up_down_wraps_over_rows() {
 
   menu.onDown();
   TEST_ASSERT_TRUE(BrightnessRow::kLed == menu.selectedBrightnessRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(BrightnessRow::kDim == menu.selectedBrightnessRow());
   menu.onDown();  // wraps
   TEST_ASSERT_TRUE(BrightnessRow::kScreen == menu.selectedBrightnessRow());
   menu.onUp();    // wraps back
-  TEST_ASSERT_TRUE(BrightnessRow::kLed == menu.selectedBrightnessRow());
+  TEST_ASSERT_TRUE(BrightnessRow::kDim == menu.selectedBrightnessRow());
+}
+
+void test_brightness_dim_row_steps_and_previews() {
+  MenuController menu;
+  PowerConfig config;
+  menu.setPowerConfig(&config);
+  TEST_ASSERT_EQUAL(60, config.dimBrightnessPercent);
+  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
+  menu.onEnter(0, 0, 0);  // -> kBrightness
+  TEST_ASSERT_FALSE(menu.previewingDim());
+  menu.onUp();            // wraps to Dim
+  TEST_ASSERT_TRUE(menu.previewingDim());
+  menu.onRight();
+  TEST_ASSERT_EQUAL(70, config.dimBrightnessPercent);
+  menu.onLeft();
+  menu.onLeft();
+  TEST_ASSERT_EQUAL(50, config.dimBrightnessPercent);
+  menu.onEnter(0, 0, 0);  // cycles up
+  TEST_ASSERT_EQUAL(60, config.dimBrightnessPercent);
+  TEST_ASSERT_TRUE(menu.consumePowerConfigChanged());
+  TEST_ASSERT_EQUAL(80, config.screenBrightnessPercent);  // untouched
+
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Dim: 60%", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("(showing dim level)", screen.line(6));
+
+  menu.onBack();  // leaving the screen ends the preview
+  TEST_ASSERT_FALSE(menu.previewingDim());
 }
 
 void test_brightness_enter_cycles_screen_row() {
@@ -1486,8 +1517,9 @@ void test_render_brightness_shows_rows_and_selection() {
   TEST_ASSERT_EQUAL_STRING("Brightness", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("  Screen: 50%", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("> LED: 100%", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("Left/Right: change", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("  Dim: 60%", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Left/Right: change", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(6));  // no preview on this row
 }
 
 void test_render_brightness_without_config_shows_defaults() {
@@ -2165,6 +2197,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_power_config_enter_without_config_is_noop);
   RUN_TEST(test_power_config_back_returns_to_main_menu);
   RUN_TEST(test_brightness_up_down_wraps_over_rows);
+  RUN_TEST(test_brightness_dim_row_steps_and_previews);
   RUN_TEST(test_brightness_enter_cycles_screen_row);
   RUN_TEST(test_brightness_enter_cycles_led_row);
   RUN_TEST(test_brightness_right_and_left_step_screen_row_by_ten);
