@@ -23,6 +23,9 @@ enum class MenuScreen {
   kManageDroidsList,
   kManageDroidsEnterName,
   kManageDroidsEnterPanId,
+  kManageDroidsEnterEncryption,
+  kManageDroidsEnterLinkKey,
+  kManageDroidsOptions,
   kManageDroidsDeleteConfirm,
   kCalibrateStick,
   kStickDeadzone,
@@ -53,6 +56,15 @@ enum class MainMenuItem {
   kTriggerTest,
   kMotionTest,
   kFactoryReset,
+  kCount,
+};
+
+// One row of a saved droid's options screen (Manage Droids, then pick a
+// droid). Up/Down select a row, Enter acts on it.
+enum class DroidOptionsRow {
+  kEncryption = 0,  // toggles; turning on with no key asks for one first
+  kLinkKey,         // type a new key (also turns encryption on)
+  kDelete,
   kCount,
 };
 
@@ -203,6 +215,20 @@ class MenuController {
   DroidSwitchResult lastSwitchResult() const { return lastSwitchResult_; }
   const TextEntryWidget &nameEntry() const { return nameEntry_; }
   const TextEntryWidget &panIdEntry() const { return panIdEntry_; }
+  const TextEntryWidget &linkKeyEntry() const { return linkKeyEntry_; }
+
+  // Encryption while adding a droid: after the PAN ID, an Off/On choice
+  // (Up/Down, Enter); On asks for the link key before saving. Editing a
+  // saved droid's encryption is on its options screen (DroidOptionsRow).
+  // A change to the droid that's currently in use is applied to the radio
+  // right away, showing the Switch Droid result screen.
+  bool encryptionChoiceOn() const { return encryptionChoiceOn_; }
+  DroidOptionsRow selectedDroidOptionsRow() const {
+    return static_cast<DroidOptionsRow>(droidOptionsRowIndex_);
+  }
+  // True while the link key being typed is for a saved droid (its options
+  // screen), false while adding a new one.
+  bool editingLinkKey() const { return editingLinkKey_; }
 
   // The currently-active droid's name, for the status screen — "(none)"
   // (see hasCurrentDroid()) until either a switch succeeds or
@@ -262,6 +288,10 @@ class MenuController {
 
   void open();
   void enterMainMenuItem(MainMenuItem item);
+  void startLinkKeyEntry(bool editing);
+  void finishLinkKeyEntry();
+  void onDroidOptionsEnter();
+  void finishDroidEdit();
   void stepSelectedBrightness(int (*step)(int percent));
   static int wrapIndex(int index, int count);
 
@@ -302,6 +332,14 @@ class MenuController {
   bool droidStoreChanged_ = false;
   TextEntryWidget nameEntry_{TextEntryWidget::CharSet::kAlphanumeric};
   TextEntryWidget panIdEntry_{TextEntryWidget::CharSet::kHex};
+  TextEntryWidget linkKeyEntry_{TextEntryWidget::CharSet::kHex,
+                                DroidEntry::kMaxLinkKeyLength};
+  bool encryptionChoiceOn_ = false;
+  int droidOptionsRowIndex_ = 0;
+  bool editingLinkKey_ = false;
+  // Where Enter/Back go from the Switch Droid result screen: the main menu
+  // after Switch Droid, the droid's options after applying an edit.
+  MenuScreen switchResultReturn_ = MenuScreen::kMainMenu;
   DroidSwitchResult lastSwitchResult_ = DroidSwitchResult::kSuccess;
   XbeeTransport *xbeeTransport_ = nullptr;
   const char *deviceSerialLow_ = "(unknown)";

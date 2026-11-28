@@ -35,11 +35,22 @@ class FakeTransport : public XbeeTransport {
  public:
   bool leaveCalled = false;
   bool rejoinCalled = false;
+  int switchCount = 0;  // rejoins
+  bool lastEncrypted = false;
+  std::string lastLinkKey;
   std::string lastPanId;
 
   bool leaveNetwork() override {
     leaveCalled = true;
     return true;
+  }
+  bool encryptionResult = true;
+  bool encryptionCalled = false;
+  bool setEncryption(bool enabled, const char *linkKeyHex) override {
+    encryptionCalled = true;
+    lastEncrypted = enabled;
+    lastLinkKey = enabled ? linkKeyHex : "";
+    return encryptionResult;
   }
   bool setPanId(const char *panId) override {
     lastPanId = panId;
@@ -47,6 +58,7 @@ class FakeTransport : public XbeeTransport {
   }
   bool rejoinNetwork() override {
     rejoinCalled = true;
+    ++switchCount;
     return true;
   }
 };
@@ -598,7 +610,11 @@ void test_manage_droids_add_flow_creates_entry() {
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
   menu.onUp();            // '0' -> wraps to DONE
-  menu.onEnter(0, 0, 0);  // finish PAN ID -> saved
+  menu.onEnter(0, 0, 0);  // finish PAN ID -> encryption choice
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterEncryption ==
+                   menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.encryptionChoiceOn());  // defaults to Off
+  menu.onEnter(0, 0, 0);  // Off -> saved
 
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(1, menu.droidStore().count());
@@ -683,7 +699,8 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
   menu.onUp();            // -> DONE
-  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);  // -> encryption choice
+  menu.onEnter(0, 0, 0);  // Off -> saved
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_STRING("1", menu.droidStore().at(0).panId);
 }
@@ -728,6 +745,9 @@ void test_manage_droids_delete_flow_removes_entry() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // select the first existing entry (R2-D2)
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  menu.onUp();            // wraps to Delete
+  menu.onEnter(0, 0, 0);
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsDeleteConfirm ==
                     menu.currentScreen());
 
@@ -743,7 +763,11 @@ void test_manage_droids_delete_confirm_back_cancels() {
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
+  menu.onEnter(0, 0, 0);  // -> kManageDroidsOptions
+  menu.onUp();            // -> Delete
   menu.onEnter(0, 0, 0);  // -> kManageDroidsDeleteConfirm
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
   menu.onBack();
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(2, menu.droidStore().count());
@@ -1589,7 +1613,9 @@ void test_render_manage_droids_delete_confirm_shows_name() {
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
-  menu.onEnter(0, 0, 0);  // select R2-D2 -> delete confirm
+  menu.onEnter(0, 0, 0);  // select R2-D2 -> options
+  menu.onUp();            // -> Delete
+  menu.onEnter(0, 0, 0);  // -> delete confirm
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Delete Droid?", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("R2-D2", screen.line(1));
@@ -1725,6 +1751,355 @@ void test_render_input_test_screens_from_menu() {
   TEST_ASSERT_EQUAL_STRING("Waiting for data...", screen.line(1));
 }
 
+// ---- droid encryption --------------------------------------------------
+
+namespace {
+
+// Opens Manage Droids and walks the add flow to the encryption choice for
+// a droid named "A" with PAN ID "1".
+void addDroidUpToEncryption(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kManageDroids);
+  menu->onEnter(0, 0, 0);  // -> list
+  menu->onEnter(0, 0, 0);  // "+ Add New" -> name
+  menu->onDown();          // space -> 'A'
+  menu->onEnter(0, 0, 0);
+  menu->onUp();            // -> DONE
+  menu->onEnter(0, 0, 0);  // -> PAN ID
+  menu->onDown();          // '0' -> '1'
+  menu->onEnter(0, 0, 0);
+  menu->onUp();            // -> DONE
+  menu->onEnter(0, 0, 0);  // -> encryption choice
+}
+
+// Types hex digits into the current link key entry (which starts on '0'
+// after each commit), then finishes it.
+void typeKey(MenuController *menu, const char *digits) {
+  for (const char *c = digits; *c; ++c) {
+    const int steps = (*c >= 'A') ? (*c - 'A' + 10) : (*c - '0');
+    for (int i = 0; i < steps; ++i) menu->onDown();
+    menu->onEnter(0, 0, 0);
+  }
+  menu->onUp();  // '0' -> wraps to DONE
+  menu->onEnter(0, 0, 0);
+}
+
+// Manage Droids -> the first saved droid's options screen.
+void openFirstDroidOptions(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kManageDroids);
+  menu->onEnter(0, 0, 0);  // -> list
+  menu->onEnter(0, 0, 0);  // -> options
+}
+
+}  // namespace
+
+void test_add_droid_with_encryption_saves_key() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();  // Off -> On
+  TEST_ASSERT_TRUE(menu.encryptionChoiceOn());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
+                   menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.editingLinkKey());
+  typeKey(&menu, "C0FFEE");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, menu.droidStore().count());
+  TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+}
+
+void test_encryption_choice_up_toggles_and_back_cancels() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onUp();
+  TEST_ASSERT_TRUE(menu.encryptionChoiceOn());
+  menu.onUp();
+  TEST_ASSERT_FALSE(menu.encryptionChoiceOn());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+}
+
+void test_add_key_entry_back_cancels_the_add() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);  // -> key entry
+  menu.onDown();          // '0' -> '1'
+  menu.onEnter(0, 0, 0);
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+}
+
+void test_empty_or_all_zero_key_restarts_entry() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);  // -> key entry
+  typeKey(&menu, "");     // nothing typed
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
+                   menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.linkKeyEntry().done());
+  typeKey(&menu, "00");   // the public well-known key
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
+                   menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, menu.linkKeyEntry().length());
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+}
+
+void test_key_entry_takes_32_digits() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  typeKey(&menu, "11111111111111111111111111111111");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("11111111111111111111111111111111",
+                           menu.droidStore().at(0).linkKey);
+}
+
+void test_droid_options_rows_wrap() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOptions(&menu);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kEncryption ==
+                   menu.selectedDroidOptionsRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kLinkKey == menu.selectedDroidOptionsRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kEncryption ==
+                   menu.selectedDroidOptionsRow());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+}
+
+void test_turning_encryption_on_without_a_key_asks_for_one() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOptions(&menu);
+  menu.onEnter(0, 0, 0);  // Encryption: Off -> needs a key
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
+                   menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.editingLinkKey());
+  menu.onBack();  // cancel: back to options, still off
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.droidStore().at(0).encrypted);
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+
+  menu.onEnter(0, 0, 0);
+  typeKey(&menu, "AB");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("AB", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+}
+
+void test_encryption_toggle_keeps_the_key() {
+  MenuController menu;
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "AB");
+  menu.setDroidStore(store);
+  openFirstDroidOptions(&menu);
+  menu.onEnter(0, 0, 0);  // On -> Off
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.droidStore().at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("AB", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  menu.onEnter(0, 0, 0);  // Off -> On, no key prompt (key kept)
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
+}
+
+void test_set_link_key_row_replaces_key_and_enables() {
+  MenuController menu;
+  DroidStore store;
+  store.add("R2-D2", "4133", false, "AB");
+  menu.setDroidStore(store);
+  openFirstDroidOptions(&menu);
+  menu.onDown();          // -> Set link key
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(menu.editingLinkKey());
+  typeKey(&menu, "12");
+  TEST_ASSERT_EQUAL_STRING("12", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
+}
+
+void test_editing_the_current_droid_applies_it_now() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("R2-D2", "4133", false, "C0FFEE");
+  menu.setDroidStore(store);
+  menu.setCurrentDroidName("R2-D2");
+  openFirstDroidOptions(&menu);
+  menu.onEnter(0, 0, 0);  // Off -> On
+  TEST_ASSERT_TRUE(MenuScreen::kSwitchDroidResult == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
+  TEST_ASSERT_EQUAL_INT(1, transport.switchCount);
+  TEST_ASSERT_TRUE(transport.lastEncrypted);
+  TEST_ASSERT_EQUAL_STRING("00000000000000000000000000C0FFEE",
+                           transport.lastLinkKey.c_str());
+  menu.onEnter(0, 0, 0);  // result -> back to the droid's options
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+
+  menu.onEnter(0, 0, 0);  // On -> Off, applied again
+  TEST_ASSERT_EQUAL_INT(2, transport.switchCount);
+  TEST_ASSERT_FALSE(transport.lastEncrypted);
+  menu.onBack();          // Back from the result also returns to options
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+}
+
+void test_editing_another_droid_does_not_touch_the_radio() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("R2-D2", "4133", false, "AB");
+  store.add("BB-8", "2222", false, nullptr);
+  menu.setDroidStore(store);
+  menu.setCurrentDroidName("BB-8");
+  openFirstDroidOptions(&menu);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, transport.switchCount);
+}
+
+void test_switch_droid_result_still_returns_to_main_menu() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  menu.setDroidStore(twoDroidStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+}
+
+void test_switch_to_encrypted_droid_sends_key() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "AB");
+  menu.setDroidStore(store);
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(transport.lastEncrypted);
+  TEST_ASSERT_EQUAL_STRING("000000000000000000000000000000AB",
+                           transport.lastLinkKey.c_str());
+}
+
+void test_switch_result_texts_for_encryption_failures() {
+  MenuController menu;
+  ScreenBuffer screen;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("NoKey", "4133", true, "");
+  store.add("R2-D2", "4133", true, "AB");
+  menu.setDroidStore(store);
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);  // NoKey
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Invalid link key", screen.line(1));
+
+  menu.onEnter(0, 0, 0);  // -> main menu
+  transport.encryptionResult = false;
+  menu.onEnter(0, 0, 0);  // -> Switch Droid list
+  menu.onDown();          // R2-D2
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Set key failed", screen.line(1));
+}
+
+void test_factory_reset_turns_encryption_off() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  transport.lastEncrypted = true;
+  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(transport.encryptionCalled);
+  TEST_ASSERT_FALSE(transport.lastEncrypted);
+}
+
+void test_render_encryption_choice() {
+  MenuController menu;
+  ScreenBuffer screen;
+  addDroidUpToEncryption(&menu);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Add Droid: Encrypt", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("> Off", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  On", screen.line(2));
+  menu.onDown();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("  Off", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> On", screen.line(2));
+}
+
+void test_render_link_key_entry_splits_long_keys() {
+  MenuController menu;
+  ScreenBuffer screen;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Add Droid: Key (hex)", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Next: [0]", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("0/32 digits", screen.line(4));
+
+  for (int i = 0; i < 18; ++i) {
+    menu.onDown();          // '0' -> '1'
+    menu.onEnter(0, 0, 0);
+  }
+  menu.onUp();  // -> DONE
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("1111111111111111", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("11", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("Next: [DONE]", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("18/32 digits", screen.line(4));
+}
+
+void test_render_droid_options() {
+  MenuController menu;
+  ScreenBuffer screen;
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "AB");
+  store.add("BB-8", "2222");
+  menu.setDroidStore(store);
+  openFirstDroidOptions(&menu);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("R2-D2", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  Set link key", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Delete", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Key: set", screen.line(5));
+
+  menu.onBack();
+  menu.onDown();          // BB-8
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("  Encryption: Off", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("Key: not set", screen.line(5));
+
+  menu.onEnter(0, 0, 0);  // editing title
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Set Link Key (hex)", screen.line(0));
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_starts_inactive);
@@ -1851,5 +2226,23 @@ int main(int argc, char **argv) {
   RUN_TEST(test_imu_samples_tracked_only_on_motion_test);
   RUN_TEST(test_entering_and_enter_on_motion_test_reset_it);
   RUN_TEST(test_render_input_test_screens_from_menu);
+  RUN_TEST(test_add_droid_with_encryption_saves_key);
+  RUN_TEST(test_encryption_choice_up_toggles_and_back_cancels);
+  RUN_TEST(test_add_key_entry_back_cancels_the_add);
+  RUN_TEST(test_empty_or_all_zero_key_restarts_entry);
+  RUN_TEST(test_key_entry_takes_32_digits);
+  RUN_TEST(test_droid_options_rows_wrap);
+  RUN_TEST(test_turning_encryption_on_without_a_key_asks_for_one);
+  RUN_TEST(test_encryption_toggle_keeps_the_key);
+  RUN_TEST(test_set_link_key_row_replaces_key_and_enables);
+  RUN_TEST(test_editing_the_current_droid_applies_it_now);
+  RUN_TEST(test_editing_another_droid_does_not_touch_the_radio);
+  RUN_TEST(test_switch_droid_result_still_returns_to_main_menu);
+  RUN_TEST(test_switch_to_encrypted_droid_sends_key);
+  RUN_TEST(test_switch_result_texts_for_encryption_failures);
+  RUN_TEST(test_factory_reset_turns_encryption_off);
+  RUN_TEST(test_render_encryption_choice);
+  RUN_TEST(test_render_link_key_entry_splits_long_keys);
+  RUN_TEST(test_render_droid_options);
   return UNITY_END();
 }

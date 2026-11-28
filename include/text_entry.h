@@ -48,7 +48,7 @@ class TextEntryWidget {
   size_t length() const { return length_; }
 
  private:
-  static constexpr size_t kMaxBufferLength = 20;
+  static constexpr size_t kMaxBufferLength = 32;  // a 128-bit hex key
 
   const char *charset_;
   size_t charsetLength_;

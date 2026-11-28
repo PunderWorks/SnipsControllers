@@ -49,6 +49,20 @@ bool XbeeControl::leaveNetwork() {
   return api_.sendAtCommand("NR", value, sizeof(value), nullptr, 0, nullptr);
 }
 
+bool XbeeControl::setEncryption(bool enabled, const char *linkKeyHex) {
+  // "EE": Zigbee encryption on/off. "KY": the 128-bit link key, which
+  // must match the droid's coordinator (write-only on the module). The
+  // network key itself comes from the coordinator during the join.
+  const uint8_t ee[] = {static_cast<uint8_t>(enabled ? 1 : 0)};
+  if (!api_.sendAtCommand("EE", ee, sizeof(ee), nullptr, 0, nullptr)) {
+    return false;
+  }
+  if (!enabled) return true;
+  uint8_t key[16];
+  if (!hexStringToBytes(linkKeyHex, key, sizeof(key))) return false;
+  return api_.sendAtCommand("KY", key, sizeof(key), nullptr, 0, nullptr);
+}
+
 bool XbeeControl::setPanId(const char *panId) {
   uint8_t panIdBytes[8];
   if (!hexStringToBytes(panId, panIdBytes, sizeof(panIdBytes))) {
