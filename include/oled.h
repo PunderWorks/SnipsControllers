@@ -36,12 +36,6 @@ class OledDisplay {
   // already in the panel's own byte layout, so this is a straight copy.
   void render(const FrameBuffer &frame);
 
-  // Draws a 1-bit bitmap (row-major, MSB-first-per-byte, e.g.
-  // snips_logo_bitmap.h) centered on the display and pushes it immediately.
-  // Used for the boot splash; not part of the ScreenBuffer content model
-  // since nothing else on the device draws bitmaps.
-  void renderBitmapCentered(const uint8_t *bitmap, int width, int height);
-
   // Brightness and low-power mode support (see screen_brightness.h and
   // power_management.h). Drive changes and powering the panel back on
   // take effect immediately; they don't need a render() call to show

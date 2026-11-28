@@ -32,12 +32,20 @@ void test_undimmed_keeps_adafruit_precharge_and_vcomh() {
 }
 
 // Contrast 0 alone (all the dim stage used to do) was barely dimmer than
-// the normal look.
-void test_dimmed_also_lowers_precharge_and_vcomh() {
+// the normal look, so dim also lowers VCOMH.
+void test_dimmed_also_lowers_vcomh() {
   const ScreenDrive dim = screenDriveFor(80, true);
   TEST_ASSERT_EQUAL_HEX8(0x00, dim.contrast);
-  TEST_ASSERT_EQUAL_HEX8(0x11, dim.precharge);
   TEST_ASSERT_EQUAL_HEX8(0x00, dim.vcomh);
+}
+
+// Regression: dim also shortened precharge to one-clock phases (0x11),
+// which looked as dark as off on hardware. Dim keeps the normal
+// precharge so the screen stays readable.
+void test_dimmed_keeps_normal_precharge() {
+  TEST_ASSERT_EQUAL_HEX8(0xF1, screenDriveFor(80, true).precharge);
+  TEST_ASSERT_EQUAL_HEX8(screenDriveFor(80, false).precharge,
+                         screenDriveFor(80, true).precharge);
 }
 
 // Regression: waking from the dim stage restored Adafruit_SSD1306's fixed
@@ -62,7 +70,8 @@ int main(int argc, char **argv) {
   RUN_TEST(test_contrast_is_linear_up_to_full);
   RUN_TEST(test_default_80_percent_is_close_to_adafruit_default_contrast);
   RUN_TEST(test_undimmed_keeps_adafruit_precharge_and_vcomh);
-  RUN_TEST(test_dimmed_also_lowers_precharge_and_vcomh);
+  RUN_TEST(test_dimmed_also_lowers_vcomh);
+  RUN_TEST(test_dimmed_keeps_normal_precharge);
   RUN_TEST(test_dimmed_ignores_setting_and_undimmed_returns_to_it);
   RUN_TEST(test_out_of_range_percent_is_clamped);
   return UNITY_END();

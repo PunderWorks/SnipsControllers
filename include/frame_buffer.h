@@ -32,7 +32,7 @@ class FrameBuffer {
                    bool on = true, int scale = 1);
 
   // Draws a row-major, MSB-first-per-byte bitmap (the format
-  // Adafruit_GFX::drawBitmap() takes, and snips_logo_bitmap.h's). Only set
+  // Adafruit_GFX::drawBitmap() takes, and the snips_logo_*.h headers'). Only set
   // bits are drawn.
   void drawBitmap(int x, int y, const uint8_t *bitmap, int width,
                   int height, bool on = true);

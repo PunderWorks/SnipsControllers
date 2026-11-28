@@ -8,6 +8,7 @@
 #include "activity.h"
 #include "battery.h"
 #include "battery_level_filter.h"
+#include "boot_screen.h"
 #include "buttons.h"
 #include "calibration.h"
 #include "calibration_store.h"
@@ -32,7 +33,6 @@
 #include "sequence_banner.h"
 #include "serial_command.h"
 #include "shutdown_screen.h"
-#include "snips_logo_bitmap.h"
 #include "status_led.h"
 #include "status_screen.h"
 #include "xbee_control.h"
@@ -120,11 +120,15 @@ void showMenuScreen() {
   showText(lastMenuScreenShown);
 }
 
-void showBootScreen() {
-  ScreenBuffer bootScreen;
-  bootScreen.setLine(0, "Snips Controller");
-  bootScreen.setLine(1, "OLED OK");
-  showText(bootScreen);
+// The power-on animation, ending on the boot card, which stays up until
+// loop() draws the status screen (see boot_screen.h).
+void playBootScreen() {
+  FrameBuffer frame;
+  for (int i = 0; i < BootScreen::frameCount(); ++i) {
+    BootScreen::renderFrame(i, &frame);
+    oledDisplay.render(frame);
+    delay(BootScreen::frameDurationMs(i));
+  }
 }
 
 // The "normal operating" screen, shown whenever the on-device menu is
@@ -529,18 +533,15 @@ void setup() {
     Serial.println("XBee SL query failed at boot.");
   }
 
-  // Power-on splash, so it's obvious the device is booting rather than
-  // just dark/unresponsive, followed by the existing brief boot
-  // confirmation text — loop() takes over with the real status
-  // screen once real sensor data starts flowing.
+  // Power-on animation and boot card, so it's obvious the device is
+  // booting rather than just dark/unresponsive. The card stays up through
+  // the LED check below; loop() then takes over with the status screen.
   if (oledDisplay.begin()) {
     oledDisplay.setDrive(
         screenDriveFor(powerConfig.screenBrightnessPercent, /*dimmed=*/false));
-    oledDisplay.renderBitmapCentered(SnipsLogo::kBitmap, SnipsLogo::kWidth,
-                                     SnipsLogo::kHeight);
-    constexpr unsigned long kBootSplashMs = 1200;
-    delay(kBootSplashMs);
-    showBootScreen();
+    playBootScreen();
+    constexpr unsigned long kBootCardMs = 300;  // a beat after the last snip
+    delay(kBootCardMs);
   } else {
     Serial.println("OLED not found at boot.");
   }

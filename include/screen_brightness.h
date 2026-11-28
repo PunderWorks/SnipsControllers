@@ -23,7 +23,8 @@ struct ScreenDrive {
 //
 // Low-power mode's dim stage ignores the setting: contrast 0 alone still
 // looked fairly bright (Adafruit_SSD1306::dim() does only that), so dim
-// also shortens precharge and drops VCOMH to its lowest level, aiming for
-// roughly a tenth of normal brightness. Waking returns to the setting's
-// own drive. An off-grid or out-of-range percentage is sanitized first.
+// also drops VCOMH to its lowest level. It keeps the normal precharge:
+// shortening that as well made dim look as dark as off. Waking returns to
+// the setting's own drive. An off-grid or out-of-range percentage is
+// sanitized first.
 ScreenDrive screenDriveFor(int brightnessPercent, bool dimmed);

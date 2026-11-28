@@ -78,16 +78,6 @@ void OledDisplay::render(const FrameBuffer &frame) {
   display_.display();
 }
 
-void OledDisplay::renderBitmapCentered(const uint8_t *bitmap, int width,
-                                       int height) {
-  if (!ready_) return;
-  display_.clearDisplay();
-  const int16_t x = static_cast<int16_t>((Oled::kWidth - width) / 2);
-  const int16_t y = static_cast<int16_t>((Oled::kHeight - height) / 2);
-  display_.drawBitmap(x, y, bitmap, width, height, SSD1306_WHITE);
-  display_.display();
-}
-
 void OledDisplay::setDrive(const ScreenDrive &drive) {
   if (!ready_) return;
   display_.ssd1306_command(SSD1306_SETCONTRAST);
