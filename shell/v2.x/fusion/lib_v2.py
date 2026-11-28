@@ -330,7 +330,7 @@ WINDOW_PARAMS = [
     ('oled_win_margin', '0.6 mm', 'Window bezel: margin beyond the active area, each side (at window bottom)'),
     ('oled_win_taper', '-25 deg', 'Window flare (negative = widens toward the top surface)'),
     ('oled_frame_w', '1.6 mm', 'Skirt tube wall around the window, under the roof'),
-    ('oled_frame_gap', '0.1 mm', 'Gap between skirt tube bottom and glass top'),
+    ('oled_frame_gap', '0 mm', 'Gap between skirt tube bottom and glass top (0 = glass touches bezel underside)'),
 ]
 
 
@@ -639,7 +639,8 @@ PWR_PARAMS = [
     ('pwr_z', '5.55 mm', 'Power switch actuator centre height (z 4.74..6.35)'),
     ('pwr_act_y', '-41.95 mm', 'Power switch actuator tip y'),
     ('pwr_act_gap', '0.2 mm', 'Gap between flange front face and actuator tip at rest'),
-    ('pwr_stem', '4 mm', 'Button stem square size (also the cap size)'),
+    ('pwr_stem', '4 mm', 'Button stem width (x, also the cap width)'),
+    ('pwr_stem_h', '3.3 mm', 'Button stem height (z): bottom stays about 0.2 mm above the PCB top so it cannot scrape it'),
     ('pwr_bore_clr', '0.2 mm', 'Stem-to-bore clearance per side'),
     ('pwr_tube_wall', '1.4 mm', 'Guide tube wall (was 1.2; outer bottom must stay above the bottom-shell lap, z 1.8)'),
     ('pwr_flange_w', '5.2 mm', 'Button flange width (x); narrowed so it clears the curved rear-left corner wall'),
@@ -651,9 +652,7 @@ PWR_PARAMS = [
     ('pwr_flange_t', '1.2 mm', 'Button flange thickness (y)'),
     ('pwr_stop_gap', '0.4 mm', 'Flange free travel back to the guide tube end'),
     ('pwr_floor_y', '-49.45 mm', 'Floor of the button channel in the rear wall (was -48.95: leaves a 1.2 mm wall behind the cap recess)'),
-    ('pwr_cap_out', '0.6 mm', 'Cap face protrudes this far from the channel floor'),
-    ('pwr_chan_w', '5.2 mm', 'Button channel width (x)'),
-    ('pwr_chan_h', '6 mm', 'Button channel height (z)'),
+    ('pwr_cap_out', '2.7 mm', 'Cap face protrudes this far from the channel floor (trimmed by the cap curve cut)'),
     ('pwr_flange_front_y', 'pwr_act_y - pwr_act_gap - pwr_set_back', 'Flange front face y'),
     ('pwr_flange_rear_y', 'pwr_flange_front_y - pwr_flange_t', 'Flange rear face y'),
     ('pwr_tube_end_y', 'pwr_flange_rear_y - pwr_stop_gap', 'Guide tube front end y'),
@@ -684,13 +683,10 @@ def build_power_guide(top_comp, des):
     ext(top_comp, main_profile(sk), 'pwr_tube_end_y - (pwr_floor_y + 0.3 mm)', FE.JoinFeatureOperation, 'Power guide tube',
         start='pwr_floor_y + 0.3 mm', target=body)
     sk = top_comp.sketches.add(top_comp.xZConstructionPlane); sk.name = 'Power bore'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem + 2 * pwr_bore_clr', 'pwr_stem + 2 * pwr_bore_clr')
+    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem + 2 * pwr_bore_clr', 'pwr_stem_h + 2 * pwr_bore_clr')
     ext(top_comp, main_profile(sk), 'pwr_tube_end_y - (y_rear_out - 1 mm)', FE.CutFeatureOperation, 'Power bore',
         start='y_rear_out - 1 mm', target=body)
-    sk = top_comp.sketches.add(top_comp.xZConstructionPlane); sk.name = 'Power channel'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_chan_w', 'pwr_chan_h')
-    ext(top_comp, main_profile(sk), 'pwr_floor_y - (y_rear_out - 1 mm)', FE.CutFeatureOperation, 'Power channel',
-        start='y_rear_out - 1 mm', target=body)
+    # print test 5: the recessed channel around the cap is gone; the rear skin stays continuous around the bore
     build_power_tube_trim(top_comp, des)
 
 
@@ -728,7 +724,7 @@ def build_power_button(root, des):
     add_pwr_params(des)
     comp = new_component(root, 'PowerButton')
     sk = comp.sketches.add(comp.xZConstructionPlane); sk.name = 'Button stem'
-    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem', 'pwr_stem')
+    zrect(sk, des, 'pwr_x', 'pwr_z', 'pwr_stem', 'pwr_stem_h')
     ext(comp, main_profile(sk), 'pwr_act_y - pwr_act_gap - pwr_cap_y', FE.NewBodyFeatureOperation, 'Button stem', start='pwr_cap_y')
     sk = comp.sketches.add(comp.xZConstructionPlane); sk.name = 'Button flange'
     zrect(sk, des, 'pwr_x + pwr_flange_off', 'pwr_z', 'pwr_flange_w', 'pwr_flange_h')
@@ -815,8 +811,8 @@ def shape_power_cap(root, des):
     The stem is extended rearward (pwr_cap_out) and trimmed by a cylinder centred on the rear corner arc centre."""
     up = des.userParameters
     if up.itemByName('pwr_proud') is None:
-        up.add('pwr_proud', VI('0.5 mm'), 'mm', 'Cap stands this far proud of the rear skin')
-    up.itemByName('pwr_cap_out').expression = '1.7 mm'
+        up.add('pwr_proud', VI('1.0 mm'), 'mm', 'Cap stands this far proud of the rear skin')
+    up.itemByName('pwr_cap_out').expression = '2.7 mm'
     occ = [o for o in root.occurrences if o.component.name == 'PowerButton'][0]
     comp = occ.component
     occ.activate()
@@ -1453,7 +1449,7 @@ BUMP2_PARAMS = [
     ('bm_fl_w', '20 mm', 'Inner flange width (x); clears the front screw posts'),
     ('bm_fl_h', '7 mm', 'Inner flange height (z)'),
     ('bm_fl_r', '1 mm', 'Inner flange corner radius'),
-    ('bm_fl_t', '0.9 mm', 'Inner flange thickness (y)'),
+    ('bm_fl_t', '1.9 mm', 'Inner flange thickness (y); 0.15 mm axial slack in the 2 mm shell extension'),
     ('bm_pk_clr', '0.2 mm', 'Flange pocket clearance per side'),
     ('bm_pk_axial', '0.15 mm', 'Free travel between flange outer face and pocket floor'),
     ('bm_stem_w', '18 mm', 'Stem width (x)'),
@@ -2387,7 +2383,7 @@ def build_post_lock_ends(c, des, p, dprofile_name=None):
 SPR_S = (0.85, -1.81)      # moving leg leaves the coil here
 SPR_T = (-5.04, -4.55)     # moving leg tip
 SPR_H = (-5.67, -3.19)     # moving leg hook end
-SPR_SHIFT = (19.45, -15.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil centre x -11.1 -> 8.35
+SPR_SHIFT = (19.45, -13.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil on the trigger post, centre x 8.35, y trig_piv_y 27.3, z -3
 
 SPRING_PARAMS = [
     ('trig_ear_x1', '8.3 mm', 'spring ear outer face (x)'),
@@ -2953,7 +2949,7 @@ def build_pt_sockets(c, des, body):
 PT_SPR_S = (0.85, -1.81)      # moving leg leaves the coil here
 PT_SPR_T = (-5.04, -4.55)     # moving leg tip
 PT_SPR_H = (-5.67, -3.19)     # moving leg hook end
-PT_SPR_SHIFT = (19.45, -15.9, -1.4)   # v1.1 -> v2 translation of SpringRef (x, y, z mm): coil centre x -11.1 -> 8.35
+PT_SPR_SHIFT = (19.45, -13.9, -1.4)   # same as SPR_SHIFT: coil centred on the trigger pivot (y 27.3, z -3)
 
 PT_SPRING_PARAMS = [
     ('pt_ear_x1', '8.3 mm', 'spring ear outer face (x)'),
@@ -3926,10 +3922,9 @@ def build_bay_front_ridge(c, des, body):
         if up.itemByName(n) is None: up.add(n, VI(e), 'mm', cm)
     xi = '(bay_blk_w / 2 + bay_hold_clr - bay_fr_ridge_in)'
     sk = c.sketches.add(c.xZConstructionPlane); sk.name = 'Bay front ridge'
+    # print test 5: the side lips (up to the bay ceiling) made the contact impossible to install, only the bottom lip remains
     poly_pts(sk, des, [('-bay_fr_ridge_out', 'bay_fr_ridge_zb'), ('bay_fr_ridge_out', 'bay_fr_ridge_zb'),
-                       ('bay_fr_ridge_out', 'bay_fr_ridge_zs'), (xi, 'bay_fr_ridge_zs'),
-                       (xi, 'bay_fr_ridge_zt'), ('-' + xi, 'bay_fr_ridge_zt'),
-                       ('-' + xi, 'bay_fr_ridge_zs'), ('-bay_fr_ridge_out', 'bay_fr_ridge_zs')])
+                       ('bay_fr_ridge_out', 'bay_fr_ridge_zt'), ('-bay_fr_ridge_out', 'bay_fr_ridge_zt')])
     return ext(c, all_profiles(sk), 'bay_fr_ridge_t', FE.JoinFeatureOperation, 'Bay front ridge',
                start='bay_front_y - bay_blk_t - bay_fr_ridge_t', target=body)
 
@@ -3992,7 +3987,7 @@ def build_bumper_end_fillet(comp, des, name='Button end fillet', r='bm_end_fille
 # in the wall no longer exists. A ring collar behind the wall (pocket outline + bm_col_t all round, split at the seam) keeps the
 # flange guided sideways. The bottom half is notched where the shifted trigger tip passes.
 COLLAR_PARAMS = [
-    ('bm_col_t', '1.2 mm', 'Bumper collar wall thickness around the flange pocket outline'),
+    ('bm_col_t', '2 mm', 'Bumper collar wall thickness around the flange pocket outline'),
     ('bm_col_gap', '0.1 mm', 'Bumper collar halves stop this far either side of z = bm_z (0.2 mm seam gap)'),
     ('bm_col_y0', 'bm_fl_in_y - 0.05 mm', 'Bumper collar rear face y (same as the old pocket start)'),
     ('bm_col_y1', 'bm_wall_in_y + 0.5 mm', 'Bumper collar front face y (buried in the front wall)'),
@@ -4252,7 +4247,7 @@ def build_oled_bar(root, des):
     c1 = circle_at(sk, des, 'oledbar_x_end', 'oledbar_bump_y', '2 * oledbar_bump_r')
     _mirror_circle(sk, des, c1, 'oledbar_x_end')
     ext(comp, all_profiles(sk), 'oledbar_t', FE.JoinFeatureOperation, 'OLED bar bumps', start='oledbar_z0', target=body)
-    build_oled_bar_clip(comp, des, body)
+    # (print test 5: the pen clip printed badly and snapped off, so the bar is a plain strip; build_oled_bar_clip is kept but not called)
     return body
 
 
@@ -4329,12 +4324,66 @@ def build_wire_hooks(c, des, body):
 
 
 def build_wire_ledge(c, des, body):
-    """Ledge across the front of the bulkhead for the antenna cable and the negative wire, with a low lip at each side."""
+    """Ramp across the front of the bulkhead for the antenna cable and the negative wire: flat top at wr_fl_zt, 0.8 mm thick at the tip,
+    45 degree underside back to the wall (prints without supports), with a low lip at each side."""
     add_wireret_params(des)
-    sk = c.sketches.add(c.xZConstructionPlane); sk.name = 'Wire front ledge'
-    rect4(sk, des, '-wr_fl_x', 'wr_fl_x', '-(wr_fl_zt)', '-(wr_fl_zb)')
-    ext(c, all_profiles(sk), 'wr_fl_y1 - wr_fl_y0', FE.JoinFeatureOperation, 'Wire front ledge', start='wr_fl_y0', target=body)
+    sk = c.sketches.add(c.yZConstructionPlane); sk.name = 'Wire front ledge'          # sketch x = -z, sketch y = y
+    poly_pts(sk, des, [('-(wr_fl_zt)', 'wr_fl_y0'), ('-(wr_fl_zt)', 'wr_fl_y1'), ('-(wr_fl_zt) + 0.8 mm', 'wr_fl_y1'),
+                       ('-(wr_fl_zt) + 0.8 mm + (wr_fl_y1 - wr_fl_y0)', 'wr_fl_y0')])
+    ext(c, all_profiles(sk), '2 * wr_fl_x', FE.JoinFeatureOperation, 'Wire front ledge', start='-wr_fl_x', target=body)
     sk = c.sketches.add(c.xZConstructionPlane); sk.name = 'Wire front lips'
     rect4(sk, des, 'wr_lip_x0', 'wr_fl_x', '-(wr_lip_zt)', '-(wr_fl_zt) + 0.1 mm')
     rect4(sk, des, '-wr_fl_x', '-wr_lip_x0', '-(wr_lip_zt)', '-(wr_fl_zt) + 0.1 mm')
     return ext(c, all_profiles(sk), 'wr_fl_y1 - wr_lip_y0', FE.JoinFeatureOperation, 'Wire front lips', start='wr_lip_y0', target=body)
+
+
+# ---------------------------------------------------------------- print test 5 (2026-11-28) ----
+# 1. Trigger left trim removed (the magnet pocket was cut in half): the trigger is full width again (x0 -9.45). The install clash it worked
+#    around is the 0.4 mm wall left of the spring-leg groove (rib x 7.9..8.8 over the trigger ear). Cutting that strip back to x 8.45
+#    lowers the install shift from 0.9 to about 0.4 mm, within the 0.65 mm the trigger has on the left (shell wall at x -10.1).
+P5_PARAMS = [
+    ('p5_rib_x1', '8.45 mm', 'spring leg rib: left edge after the install relief (was trig_rib_x0 7.9; the groove stays open on its left)'),
+    ('p5_rib_x0', '7.8 mm', 'rib install relief cut start x (just outside the old left edge)'),
+    ('p5_sl_x0', '-10.35 mm', 'trigger slot left relief: new wall face x (the wall was at trig_x0 - trig_clr = -9.85; the trigger needs about 0.4 mm of shift to install)'),
+    ('p5_sl_x1', '-9.7 mm', 'trigger slot left relief: cut end x (overlaps the old slot)'),
+    ('p5_sl_y0', '16.5 mm', 'trigger slot left relief: y start'),
+    ('p5_sl_y1', '30 mm', 'trigger slot left relief: y end'),
+]
+
+
+def add_p5_params(des):
+    add_bay_params(des)
+    up = des.userParameters
+    for n, e, cm in P5_PARAMS:
+        pr = up.itemByName(n)
+        if pr is None: up.add(n, VI(e), 'mm', cm)
+        else: pr.expression = e
+
+
+def build_rib_left_relief(c, des, body):
+    add_p5_params(des)
+    add_spring_params(des)
+    sk = _xy_rects(c, des, 'Rib left relief', [('p5_rib_x0', 'p5_rib_x1', 'trig_rib_y0 - 0.1 mm', 'trig_rib_y1 + 0.1 mm')])
+    return ext(c, all_profiles(sk), 'trig_rib_top - (trig_rib_z0 - 0.7 mm)', FE.CutFeatureOperation, 'Rib left relief',
+               start='trig_rib_z0 - 0.7 mm', target=body)
+
+
+def build_slot_left_relief(c, des, body):
+    """Move the trigger slot's left wall out 0.45 mm so the full width trigger can shift 0.4..0.85 mm toward -x while it is lowered in."""
+    add_p5_params(des)
+    sk = _xy_rects(c, des, 'Trigger slot left relief', [('p5_sl_x0', 'p5_sl_x1', 'p5_sl_y0', 'p5_sl_y1')])
+    return ext(c, all_profiles(sk), '13 mm + pcb_bot_z', FE.CutFeatureOperation, 'Trigger slot left relief', start='-13 mm', target=body)
+
+
+def build_oled_front_peg_cut(top_comp, des, body):
+    """Print test 5: remove the two front locating pegs (they would not line up with the module holes and tipped the OLED forward).
+    Cylinders at the front hole positions, from the pad underside less the peg length up to the pad underside."""
+    up = des.userParameters
+    for n, e, c in MOUNT_PARAMS:
+        if up.itemByName(n) is None: up.add(n, VI(e), 'mm', c)
+    sk = top_comp.sketches.add(top_comp.xYConstructionPlane); sk.name = 'OLED front peg removal'
+    c1 = circle_at(sk, des, 'oled_hole_dx / 2', 'oled_front_y - oled_hole_inset', 'oled_peg_d + 0.4 mm')
+    _mirror_circle(sk, des, c1, 'oled_hole_dx / 2')
+    z_pad = 'oled_glass_top_z - oled_glass_t + oled_tape_t'
+    return ext(top_comp, all_profiles(sk), 'oled_peg_len + 0.1 mm', FE.CutFeatureOperation, 'OLED front peg removal',
+               neg=True, start='%s + 0.0 mm' % z_pad, target=body)
