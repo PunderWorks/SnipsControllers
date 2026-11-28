@@ -299,3 +299,8 @@ Print files regenerated for the new/changed parts only (unchanged print STEPs we
   - Rear skin made continuous again: the 5.2 x 6 mm recessed "Power channel" (0.8 mm deep ring around the cap) is deleted; only the 4.4 x 3.7 mm bore remains (0.2 mm clearance per side). lib_v2 no longer builds it (pwr_chan_* params removed).
   - Cap less proud: pwr_proud 1.5 -> 1.0 mm (cap face y -51.25, 0.5 mm past the earlier print, was 1.0 mm past it).
   - TopShell vol 10491.5 mm3, PowerButton 142.1 mm3; STLs checked watertight, one lump.
+
+2026-11-28 (evening): seam relief at the bumper rails (BottomShell)
+  - Problem: TopShell bumper rails (2 mm thick, above the seam) ran 2.0 mm deep into the BottomShell front-wall lap lip (rises to z 2.2) at |x| 10.5..12.2, y 28.5..30.5; TopShell x BottomShell overlap 21.2 mm3 (13.3 mm3 with the old 1.2 mm rails, so it predates print 5).
+  - Fix (`build_seam_rail_relief`, feature "Seam rail relief" in BottomShell): cut z 0..2.4 over the rail footprint, x 10.2..12.35 each side, y bm_col_y0 - 0.1..bm_col_y1 + 0.1. Removes 23.6 mm3.
+  - Result: overlap 1.58 mm3, only the 0.1 mm lap contact left. Bumper play unchanged (0.15 out, 0.19 lateral). BottomShell 14694 mm3, watertight, one lump. Only BottomShell files changed; f3d refreshed.
