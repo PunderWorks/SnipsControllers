@@ -282,3 +282,13 @@ Print files regenerated for the new/changed parts only (unchanged print STEPs we
   - Not added: anything for the positive wire (it reaches the JST through the 1.5..2.5 mm lane between the channel wall and the right rear post, above z -3), a holder for the antenna tail behind the JST, BottomShell_Pouch (Jess: skip).
   - Checks: one body, features healthy; overlaps against PCB, XBee carrier, JST, contacts, cell, spring, TopShell and the trigger at 0/-12/-20 deg unchanged from before (contact block 0.46 mm3, TopShell lap 13.5 mm3).
   - Export: BottomShell (STEP, STL, print files) watertight, one lump, 14739 mm3; f3d refreshed.
+
+2026-11-28: print test 5 fixes (TopShell, BottomShell, Bumper, Trigger, PowerButton, OLED_Bar)
+  - Trigger: original full width restored (left trim no longer applied). Magnet mount whole again. Install clearance instead comes from `build_rib_left_relief` (rib groove open on the left, p5_rib_*) in the BottomShell and `build_slot_left_relief` (leg slot left wall, p5_sl_*, x -10.35..-9.7): the trigger drops in with a 0.4..0.8 mm shift to the left, no supports.
+  - OLED: the two front roof pegs removed (`build_oled_front_peg_cut`), leaving four level pads; `oled_frame_gap` 0.1 -> 0 so the glass top touches the bezel underside (z 14.0). Pen clip on the OLED_Bar removed (plain flat bar, prints with no supports).
+  - Negative terminal: bottom-ridge side lips removed (`build_bay_front_ridge`, bottom bar only): the terminal now drops in from the cell side.
+  - Front ledge behind the negative terminal replaced by a 45 degree ramp (`build_wire_ledge`): no support needed.
+  - Bumper: flange thickness 0.9 -> 1.9 mm (0.15 mm axial play in the 2 mm shell extension), rails/collar 1.2 -> 2 mm (`bm_fl_t`, `bm_col_t`). Side clearance unchanged (0.2 mm per side). Adds about 8 mm3 of 0.2 mm seam sliver overlap TopShell/BottomShell near the bumper (21.3 vs 13.5 mm3 total).
+  - Power button: stem height `pwr_stem_h` 3.3 mm (bottom 0.2 mm above the PCB top), bore matched, `pwr_proud` 0.5 -> 1.5 mm, `pwr_cap_out` 2.7 mm (cap reaches y -51.75, 1 mm further out).
+  - Export note: Fusion skips hidden occurrences in STEP/STL export (empty files): TopShell, Bumper, Trigger, PowerButton are hidden; turn them on, export, turn off. BottomShell STL had a non-manifold edge at x -10.3 until `p5_sl_x0` moved to -10.35.
+  - Checks: all features healthy; STLs watertight, one lump; vol TopShell 10476, BottomShell 14718, Bumper 565, Trigger 1754, PowerButton 149, OLED_Bar 137 mm3. Not checked: physical fit, trigger vs TopShell during the install shift.
