@@ -4387,3 +4387,14 @@ def build_oled_front_peg_cut(top_comp, des, body):
     z_pad = 'oled_glass_top_z - oled_glass_t + oled_tape_t'
     return ext(top_comp, all_profiles(sk), 'oled_peg_len + 0.1 mm', FE.CutFeatureOperation, 'OLED front peg removal',
                neg=True, start='%s + 0.0 mm' % z_pad, target=body)
+
+
+def build_seam_rail_relief(bottom_comp, des, body):
+    """Print test 6: the thicker TopShell bumper rails (bm_col_t, above the seam) ran 2 mm deep into the BottomShell front-wall lap lip
+    (rising to z 2.2). Cut the lip away under the rails (both sides, rail footprint plus 0.15 mm outboard and 0.1 mm either end),
+    from the seam (z 0) up past the lip top, so the shells close flush."""
+    x0 = 'bm_fl_w / 2 + bm_pk_clr'
+    x1 = 'bm_fl_w / 2 + bm_pk_clr + bm_col_t + 0.15 mm'
+    y0, y1 = 'bm_col_y0 - 0.1 mm', 'bm_col_y1 + 0.1 mm'
+    sk = _xy_rects(bottom_comp, des, 'Seam rail relief', [(x0, x1, y0, y1), ('-(%s)' % x1, '-(%s)' % x0, y0, y1)])
+    return ext(bottom_comp, all_profiles(sk), '2.4 mm', FE.CutFeatureOperation, 'Seam rail relief', start='0 mm', target=body)
