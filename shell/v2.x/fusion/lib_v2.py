@@ -4398,3 +4398,36 @@ def build_seam_rail_relief(bottom_comp, des, body):
     y0, y1 = 'bm_col_y0 - 0.1 mm', 'bm_col_y1 + 0.1 mm'
     sk = _xy_rects(bottom_comp, des, 'Seam rail relief', [(x0, x1, y0, y1), ('-(%s)' % x1, '-(%s)' % x0, y0, y1)])
     return ext(bottom_comp, all_profiles(sk), '2.4 mm', FE.CutFeatureOperation, 'Seam rail relief', start='0 mm', target=body)
+
+
+# ---------------------------------------------------- trigger post: straight drop, TopShell retainers (print test 7) ----
+# The post is a plain D rod that drops straight into U channels (open top) in both column walls; the channel ends hold it
+# axially (0.1 mm per end). The TopShell closes the top: a plate hangs from each bumper rail over the front edge of the
+# post end, 0.15 mm above it, so a finger pull cannot lift the post out of the channel.
+POST_RT_PARAMS = [
+    ('post_rt_y0', 'trig_piv_y + 0.3 mm', 'retainer plate rear face (y): over the front shoulder of the post'),
+    ('post_rt_y1', 'trig_piv_y + trig_post_d / 2 + 0.05 mm', 'retainer plate front face (y): 0.05 mm past the post front edge (1.2 mm thick plate; it merges into the top bumper rail above z 0.1)'),
+    ('post_rt_z0', '-1.43 mm', 'retainer plate underside (z): 0.15 mm above the post surface at its rear edge'),
+    ('post_rt_z1', '0.6 mm', 'retainer plate top / tie top (z)'),
+]
+
+
+def build_post_retainers(top_comp, des, body):
+    up = des.userParameters
+    for n, e, c in POST_RT_PARAMS:
+        pr = up.itemByName(n)
+        if pr is None: up.add(n, VI(e), 'mm', c)
+        else: pr.expression = e
+    xi = 'bm_fl_w / 2 + bm_pk_clr'
+    sk = _xy_rects(top_comp, des, 'Post retainer plates', [(xi, 'trig_post_x1', 'post_rt_y0', 'post_rt_y1'),
+                                                          ('trig_post_x0', '-(%s)' % xi, 'post_rt_y0', 'post_rt_y1')])
+    return ext(top_comp, all_profiles(sk), 'post_rt_z1 - post_rt_z0', FE.JoinFeatureOperation, 'Post retainer plates', start='post_rt_z0', target=body)
+
+
+def build_post_drop_notch(bottom_comp, des, body):
+    """The bottom bumper rails (y from bm_col_y0, z -1.2..-0.1) overhang the post channel by 0.45 mm at the front, so the post (front
+    edge y 28.75) could not drop straight in. Notch the rail rear corner over the post length (both ends, standard and pouch)."""
+    xi = 'bm_fl_w / 2 + bm_pk_clr'
+    y0, y1 = 'bm_col_y0 - 0.1 mm', 'trig_piv_y + trig_post_d / 2 + trig_sock_clr + 0.1 mm'
+    sk = _xy_rects(bottom_comp, des, 'Post drop notch', [(xi, 'trig_post_x1 + 0.15 mm', y0, y1), ('trig_post_x0 - 0.15 mm', '-(%s)' % xi, y0, y1)])
+    return ext(bottom_comp, all_profiles(sk), '1.4 mm', FE.CutFeatureOperation, 'Post drop notch', start='-1.3 mm', target=body)

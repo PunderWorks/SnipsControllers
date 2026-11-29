@@ -17,7 +17,7 @@ ORI = {
     'SideButtonR2': ([('y', -90)], 'flat base on the bed, D stem up'),
     'Trigger':      ([('y', -90)], 'big flat blade face on the bed, spring ear up'),
     'Trigger_Pouch': ([('y', -90)], 'big flat blade face on the bed, spring ear up'),
-    'TriggerPost':  ([('x', 90)], 'lying along X on the full-length rear flat (across the collars and neck); no supports'),
+    'TriggerPost':  ([('x', 90)], 'lying along X on the full-length rear flat (plain D rod); no supports'),
 }
 for _i in range(1, 7):
     ORI['FaceButton%d' % _i] = ([], '+Z up (as modelled): flange on the bed, stem and cap up')
