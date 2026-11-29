@@ -4406,10 +4406,9 @@ def build_seam_rail_relief(bottom_comp, des, body):
 # post end, 0.15 mm above it, so a finger pull cannot lift the post out of the channel.
 POST_RT_PARAMS = [
     ('post_rt_y0', 'trig_piv_y + 0.3 mm', 'retainer plate rear face (y): over the front shoulder of the post'),
-    ('post_rt_y1', 'bm_col_y0 - 0.1 mm', 'retainer plate front face (y): 0.1 mm behind the bottom bumper rails'),
+    ('post_rt_y1', 'trig_piv_y + trig_post_d / 2 + 0.05 mm', 'retainer plate front face (y): 0.05 mm past the post front edge (1.2 mm thick plate; it merges into the top bumper rail above z 0.1)'),
     ('post_rt_z0', '-1.43 mm', 'retainer plate underside (z): 0.15 mm above the post surface at its rear edge'),
     ('post_rt_z1', '0.6 mm', 'retainer plate top / tie top (z)'),
-    ('post_rt_tie_y1', 'bm_col_y0 + 0.2 mm', 'retainer tie front face (y): ties the plate into the top bumper rail (z 0.1 and up)'),
 ]
 
 
@@ -4420,10 +4419,6 @@ def build_post_retainers(top_comp, des, body):
         if pr is None: up.add(n, VI(e), 'mm', c)
         else: pr.expression = e
     xi = 'bm_fl_w / 2 + bm_pk_clr'
-    # ties first (they overlap the rail, so they join the shell), then the plates (they overlap the ties)
-    sk = _xy_rects(top_comp, des, 'Post retainer ties', [(xi, 'trig_post_x1', 'post_rt_y1 - 0.1 mm', 'post_rt_tie_y1'),
-                                                        ('trig_post_x0', '-(%s)' % xi, 'post_rt_y1 - 0.1 mm', 'post_rt_tie_y1')])
-    ext(top_comp, all_profiles(sk), 'post_rt_z1 - 0 mm', FE.JoinFeatureOperation, 'Post retainer ties', start='0 mm', target=body)
     sk = _xy_rects(top_comp, des, 'Post retainer plates', [(xi, 'trig_post_x1', 'post_rt_y0', 'post_rt_y1'),
                                                           ('trig_post_x0', '-(%s)' % xi, 'post_rt_y0', 'post_rt_y1')])
     return ext(top_comp, all_profiles(sk), 'post_rt_z1 - post_rt_z0', FE.JoinFeatureOperation, 'Post retainer plates', start='post_rt_z0', target=body)
