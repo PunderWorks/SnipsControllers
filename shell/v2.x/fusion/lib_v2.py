@@ -4234,41 +4234,6 @@ def build_oled_bar_entry(top_comp, des):
                start=z0, target=body)
 
 
-def build_oled_bar(root, des):
-    """The bar: 5 mm strip across the PCB underside behind the wire holes, tab bumps, and a pen clip under it for the wires. Prints as
-    modelled (flat)."""
-    add_oledbar_params(des)
-    comp = new_component(root, 'OLED_Bar')
-    sk = comp.sketches.add(comp.xYConstructionPlane); sk.name = 'OLED bar'
-    rect4(sk, des, '-(oledbar_x_end)', 'oledbar_x_end', 'oledbar_y_rear', 'oledbar_y_rear + oledbar_band_w')
-    f = ext(comp, main_profile(sk), 'oledbar_t', FE.NewBodyFeatureOperation, 'OLED bar', start='oledbar_z0')
-    body = f.bodies.item(0); body.name = 'OLED_Bar'
-    sk = comp.sketches.add(comp.xYConstructionPlane); sk.name = 'OLED bar bumps'
-    c1 = circle_at(sk, des, 'oledbar_x_end', 'oledbar_bump_y', '2 * oledbar_bump_r')
-    _mirror_circle(sk, des, c1, 'oledbar_x_end')
-    ext(comp, all_profiles(sk), 'oledbar_t', FE.JoinFeatureOperation, 'OLED bar bumps', start='oledbar_z0', target=body)
-    # (print test 5: the pen clip printed badly and snapped off, so the bar is a plain strip; build_oled_bar_clip is kept but not called)
-    return body
-
-
-def build_oled_bar_clip(comp, des, body):
-    """Pen clip under the bar: an anchor post at -x hangs from the bar underside, the arm runs along x below it with oledbar_pc_gap between
-    arm and bar, and a lip at the free end. The wires drop off the pads, round the bar's front edge, and are pressed in under the arm."""
-    add_oledbar_params(des)
-    zb = 'oledbar_z0'                                       # bar underside
-    za = 'oledbar_z0 - oledbar_pc_gap - oledbar_pc_t'       # arm bottom
-    sk = comp.sketches.add(comp.xYConstructionPlane); sk.name = 'OLED bar clip post'
-    rect4(sk, des, 'oledbar_pc_x0', 'oledbar_pc_x0 + oledbar_pc_t', 'oledbar_pc_y0', 'oledbar_pc_y0 + oledbar_pc_w')
-    ext(comp, all_profiles(sk), 'oledbar_pc_gap + oledbar_pc_t + 0.1 mm', FE.JoinFeatureOperation, 'OLED bar clip post', start=za, target=body)
-    sk = comp.sketches.add(comp.xYConstructionPlane); sk.name = 'OLED bar clip arm'
-    rect4(sk, des, 'oledbar_pc_x0', 'oledbar_pc_x1', 'oledbar_pc_y0', 'oledbar_pc_y0 + oledbar_pc_w')
-    ext(comp, all_profiles(sk), 'oledbar_pc_t', FE.JoinFeatureOperation, 'OLED bar clip arm', start=za, target=body)
-    sk = comp.sketches.add(comp.xYConstructionPlane); sk.name = 'OLED bar clip lip'
-    rect4(sk, des, 'oledbar_pc_lip_x0', 'oledbar_pc_x1', 'oledbar_pc_y0', 'oledbar_pc_y0 + oledbar_pc_w')
-    return ext(comp, all_profiles(sk), 'oledbar_pc_lip_h + 0.1 mm', FE.JoinFeatureOperation, 'OLED bar clip lip',
-               start='%s + oledbar_pc_t - 0.1 mm' % za, target=body)
-
-
 # ---------------------------------------------------------------- wire retention in the lower shell, 2026-11-27 (print test 4, item 3) ----
 # Wires: the 2-pin JST (under the PCB, right-rear, mating face toward +y) takes the positive wire (rear contact) and the negative wire
 # (front contact, out through the bulkhead V notch). The u.fl antenna wire leaves the XBee carrier on the left, runs forward along the
