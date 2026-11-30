@@ -11,6 +11,13 @@
 **Bug fixes and regression test**
 - Any time you fix a bug, that bugfix should be covered by a new regression test.
 
+## CAD modeling
+
+Any CAD work (the shell or any other printed or modelled part: Fusion models, STL/STEP exports, print files) follows
+the CAD modeling guidelines:
+
+@CAD_GUIDELINES.md
+
 ## Git workflow
 
 **All changes must go through pull requests — never push directly to `main`.**
