@@ -15,3 +15,9 @@ LidInsert      STEP raw + print; print size 113.6 x 43.8 x 9.9 mm; ceiling side 
 Fusion archive: ../fusion/SnipsCase_v1.f3d (export_f3d).
 3MF: print/3mf/*.3mf built from print/stl by print/tools/make_3mf.py (all part meshes closed).
 Reference controllers not exported: they come from shell/v2.x/export/step.
+
+2026-11-30, from Fusion document "Snips Case v6" (cloud version 6) with the 2 mm steel hinge pin holes
+(hinge_pin_d 2 mm; body knuckles hinge_press_d 2.0 mm, unchanged; lid knuckles hinge_hole_d 2.0 -> 2.3 mm):
+Lid            raw + print STL (8304 triangles) and STEP, Lid.3mf re-exported. Lid_Blue / Lid_Red unchanged.
+Body, Insert_Std, Insert_Pouch, LidInsert: geometry unchanged (re-export differed only in timestamps; kept as committed).
+Fusion archive ../fusion/SnipsCase_v1.f3d re-exported.

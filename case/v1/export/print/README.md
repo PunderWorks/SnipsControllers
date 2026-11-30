@@ -28,7 +28,9 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 ## Hardware
 
 - 4 x 5 x 2 mm N52 disc magnets (two pairs).
-- About 61 mm of 1.75 mm filament for the hinge pin (PETG or PLA). A 2 mm steel rod also works: set `hinge_hole_d` to 2.1 mm.
+- Hinge pin: 60 mm of 2 mm steel rod. A straight section of a 2 mm stainless RC servo pushrod (clear of its threaded end or
+  Z-bend) works, as do a 14-gauge bicycle spoke (2.0 mm, stainless), 2 mm stainless rod, or 5/64" (1.98 mm) music wire.
+  Cut it with a cutoff wheel or bolt cutters and chamfer both ends.
 - Optional 0.5 mm adhesive felt for the pocket walls and the hold-down pads.
 - CA glue or epoxy for the magnets; glue dots or double-sided tape for `LidInsert`.
 
@@ -37,9 +39,10 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 1. **Magnets.** Stack each lid magnet on its body magnet first so every pair attracts, mark the faces, then glue them into the
    pockets (body pockets open upward in the magnet boss, lid pockets open downward in the lid boss). Seat them fully; the
    pockets are 0.2 mm deeper than the magnet.
-2. **Hinge.** Line up the five knuckles, push the filament pin through from one end, trim it flush, and stop it from walking
-   out: either mushroom both ends with a soldering iron or add a drop of CA in the two outer (body) knuckles. Keep glue out
-   of the lid knuckles.
+2. **Hinge.** Line up the five knuckles and press the rod through from one end until it is flush at both ends. The body
+   knuckles (2.0 mm) grip the rod; the lid knuckles (2.3 mm) turn freely on it. If the rod won't go through, run a 2 mm drill
+   through the body knuckles by hand; if it ends up loose, a drop of CA in one outer body knuckle holds it. Keep glue out of
+   the lid knuckles.
 3. **Inserts.** Drop the matching insert into the body (0.2 mm per side slip fit, `ins_clr`). Press `LidInsert` up into the
    lid ceiling (its chamfered edge nests in the lid's chamfered top corners) and fix it with a few glue dots or tape. It fits
    either way round: the two pads are 180 deg symmetric.
@@ -48,5 +51,5 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 ## Fits to tune after a test print
 
 `fit_clr` (pocket, 0.6 mm), `ins_clr` (insert in body, 0.2 mm), `lip_clr` (lid over lip, 0.2 mm), `hold_gap` (pads, 0.6 mm),
-`mag_clr` (magnet pockets, 0.15 mm radial), `hinge_hole_d` (2.0 mm), `hinge_gap` (knuckle gaps, 0.4 mm). For a first print,
+`mag_clr` (magnet pockets, 0.15 mm radial), `hinge_press_d` (body knuckles, 2.0 mm), `hinge_hole_d` (lid knuckles, 2.3 mm), `hinge_gap` (knuckle gaps, 0.4 mm). For a first print,
 a short test strip of a pocket and the hinge is cheaper than the whole case.
