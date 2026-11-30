@@ -103,9 +103,9 @@ design snips_controller {
     // Reflows on the last pass, on top: Espressif requires a single reflow for the module. The MINI-1U fits the
     // 17.5 mm between the macro row and the USB pads, where the 19.2 mm WROOM-1U does not.
     // Turned 270 degrees so the signal pins face the stick, the OLED and the carrier, and the GND edge faces the side.
-    // Pins are assigned by position, not from V1's map. PWR_HOLD is on RXD0, whose pull-up holds the latch through
+    // Pins are assigned by position. PWR_HOLD is on RXD0, whose pull-up holds the latch through
     // any reset or USB upload with no firmware help (ESP32-S3 datasheet Table 2-1). C_LATCH_FB1 keeps that same
-    // pull-up from re-latching the board at power-off. gpio_hold is not an alternative: on V1 hardware IO42's hold
+    // pull-up from re-latching the board at power-off. gpio_hold is not an alternative: on the bench, IO42's hold
     // did not survive an upload.
     place esp32-s3-mini-1u "U_MCU1" designator="U_MCU1" footprint="Espressif:ESP32-S3-MINI-1U" value="ESP32-S3-MINI-1U-N8" bom_value="Wi-Fi BLE module 8MB flash no PSRAM | ESP32-S3-MINI-1U-N8 | Espressif | SMD module 15.4x15.4mm | N8 variant with external antenna connector"
     // Optional XBee 3 daughter board, hand-soldered to these pads by its castellations. It carries the XBee's

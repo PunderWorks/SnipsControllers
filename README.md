@@ -17,10 +17,10 @@
 
 ## Status
 
-**Awaiting prototype PCBs.**
-
-The Stackup circuit design, part matching, and layout review are complete; boards are in the ordering/fab pipeline. See [PCB/v1.x/README.md](PCB/v1.x/README.md) for the full hardware writeup and [PCB/v1.x/design-review-2026-08-23.md](PCB/v1.x/design-review-2026-08-23.md)
-for the latest design review. PCBs will likely arrive middle to late September. Once the controllers have been validated, we'll start ordering larger runs and make them available for people to buy.
+**V2 prototypes are built and working.** The V2 board has passed bring-up, and two controllers are assembled in the
+[v2.x shell](shell). See [PCB/v2.x/snips/README.md](PCB/v2.x/snips/README.md) for the hardware writeup and
+[case/](case) for the carrying case. Once the controllers have been validated, we'll start ordering larger runs and make
+them available for people to buy.
 
 ## What they are
 
@@ -44,7 +44,7 @@ droid, volume levels, etc.
 ## Communication
 
 These controllers are designed to work with Xbee3 modules for long distance secure
-communication, but also, since they are powered by ESP32-S3-WROOM-1 modules, they also
+communication, but also, since they are powered by ESP32-S3-MINI-1U modules, they also
 support bluetooth and ESP-Now for connectivity. They will be able to swap between droids, as well.
 
 ## Batteries
@@ -75,11 +75,8 @@ This is yet to be determined since we're so early in the prototype stage, but th
 Requires [PlatformIO](https://platformio.org/) (CLI or IDE extension).
 
 ```bash
-# Build the firmware for V1.x boards (the default)
+# Build the firmware
 pio run
-
-# Build the firmware for V2 boards
-pio run -e esp32s3_v2
 
 # Run unit tests (no hardware required)
 pio test -e native
