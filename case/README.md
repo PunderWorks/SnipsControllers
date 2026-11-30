@@ -2,7 +2,7 @@
 
 A protective, R2-D2-themed carry case for two v2.x controllers: they slide in nose first, standing upright with the
 thumbsticks facing each other, and about 20 mm of the rear (USB) end stands above the body to grab. A flip-top dome lid
-closes with magnets and hinges on a printed knuckle hinge with a filament pin.
+closes with magnets and hinges on a printed knuckle hinge with a 2 mm steel pin.
 
 | Closed | Open |
 |---|---|
@@ -49,7 +49,8 @@ Overall: 120.8 x 51 mm footprint (57.4 mm over the hinge), 103.7 mm tall closed.
 - **Magnets.** Two pairs of 5 x 2 mm N52 discs (`mag_d`, `mag_t`) meet at the rim plane, about 0.6 mm apart face to face
   when closed. Estimated pull (surface-charge model): about 9 N for both pairs, about 7.4 N at the lid's front edge.
   For reference, the earlier 6 x 3 mm N52 pockets came out at about 14 N at the edge, which was too stiff.
-- **Hinge.** Five knuckles (body 1, 3, 5; lid 2, 4), 6 mm OD, pin hole 2.0 mm for a 1.75 mm filament pin (`hinge_*`).
+- **Hinge.** Five knuckles (body 1, 3, 5; lid 2, 4), 6 mm OD, on a 2 mm steel pin (`hinge_pin_d`). The body knuckles are
+  snug on the pin (`hinge_press_d`, 2.0 mm), so they hold it without glue; the lid knuckles run free (`hinge_hole_d`, 2.3 mm).
   The lid stops at 105 deg (`lid_open_deg`): the squared outer corner of each body knuckle meets the lid's back wall, so the lid
   stays open just past vertical. The swing was checked in 0.5 deg steps: the lid, its inlays and `LidInsert` clear the body,
   both inserts and both controllers from 0 deg to the stop (first contact at 105.25-105.5 deg).

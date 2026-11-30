@@ -495,7 +495,9 @@ PARAMS_3 = [
     ('mag_gap', '0.2 mm', 'Gap between the lid boss and the body boss when closed (the skirt seats on the rim)'),
     # hinge
     ('hinge_od', '6 mm', 'Hinge knuckle outer diameter'),
-    ('hinge_hole_d', '2 mm', 'Hinge pin hole (1.75 mm filament pin; use 2.1 mm for a 2 mm rod)'),
+    ('hinge_pin_d', '2 mm', 'Hinge pin: 2 mm steel rod (stainless or piano wire), cut to hinge_len'),
+    ('hinge_press_d', 'hinge_pin_d', 'Pin hole in the body knuckles: snug on the rod (FDM holes print slightly undersize; ream with a hinge_pin_d drill if too tight)'),
+    ('hinge_hole_d', 'hinge_pin_d + 0.3 mm', 'Pin hole in the lid knuckles: free running on the rod'),
     ('hinge_len', '60 mm', 'Hinge overall length (X), centred'),
     ('hinge_gap', '0.4 mm', 'Gap between knuckles (X)'),
     ('hinge_wall_clr', '0.4 mm', 'Knuckle clearance from the back wall faces'),
@@ -656,9 +658,10 @@ def build_hinge(root, des):
     for k in (1, 3):
         yl.extrude_x(all_profiles(yl.sk), _seg_x0(k), 'hinge_seg', FE.JoinFeatureOperation, 'Lid knuckle %d' % (k + 1), lid)
     # pin hole through all knuckles
-    for comp_, b_, nm in ((c, body, 'Body'), (cl, lid, 'Lid')):
+    # pin: snug in the body knuckles (holds the rod), free in the lid knuckles (the lid turns on it)
+    for comp_, b_, nm, d in ((c, body, 'Body', 'hinge_press_d'), (cl, lid, 'Lid', 'hinge_hole_d')):
         h = YZ(comp_, des, 'Hinge pin hole %s' % nm.lower())
-        h.circle('hinge_ay', 'hinge_az', 'hinge_hole_d')
+        h.circle('hinge_ay', 'hinge_az', d)
         prof = min(h.sk.profiles, key=lambda p: p.areaProperties().area)
         h.extrude_x(prof, '-hinge_len / 2 - 1 mm', 'hinge_len + 2 mm', FE.CutFeatureOperation, 'Hinge pin hole', b_)
     # no lip along the back: the lid skirt's inner edge would sweep through it while opening
@@ -1036,7 +1039,7 @@ def build_hinge_joint(root, des):
         if g.name == 'Lid + insert':
             g.deleteMe()
     body_o.isGrounded = True
-    r = ev_cm(des, 'hinge_hole_d') / 2
+    r = ev_cm(des, 'hinge_press_d') / 2
     x_end = -ev_cm(des, 'hinge_len') / 2
     body = [b for b in body_o.bRepBodies if b.name == 'Body'][0]
     edge = None
