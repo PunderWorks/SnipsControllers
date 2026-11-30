@@ -25,17 +25,14 @@ struct ImuMounting {
 };
 
 namespace ImuMountings {
-// Both boards put U_IMU1 on the bottom, face down, so chip +Z points into
-// the board. KiCad stores the bottom footprint mirrored top to bottom
-// against the datasheet's top view (Figure 4, p. 18, pin 1 top-left, +X
-// right, +Y up), so before rotation chip +X is board +X and chip +Y is
-// board -Y.
-//   V1.2: rotated 180 degrees -> board (X, Y, Z) = (-x, +y, -z).
-//   V2:   rotated -90 degrees -> board (X, Y, Z) = (-y, -x, -z).
+// U_IMU1 sits on the bottom, face down, so chip +Z points into the board.
+// KiCad stores the bottom footprint mirrored top to bottom against the
+// datasheet's top view (Figure 4, p. 18, pin 1 top-left, +X right, +Y up),
+// so before rotation chip +X is board +X and chip +Y is board -Y. V2 rotates
+// it -90 degrees -> board (X, Y, Z) = (-y, -x, -z).
 // Check on the bench by tilting the stick end up (pitch should go
 // positive) and turning the controller counterclockwise flat on a table
 // (rate Z should go positive).
-constexpr ImuMounting kV1_2 = {{0, 1, 2}, {-1, 1, -1}};
 constexpr ImuMounting kV2 = {{1, 0, 2}, {-1, -1, -1}};
 }  // namespace ImuMountings
 

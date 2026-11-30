@@ -163,8 +163,8 @@ class MenuController {
                                    int *outMaxY);
   bool consumeFactoryResetConfirmed();
 
-  // Button Test screen (bring-up/support tool — see PCB/v1.x/README.md's
-  // Bringup Sequence, step 4): records the most recent raw button press
+  // Button Test screen (bring-up/support tool — see PCB/v2.x/snips/README.md's
+  // Bringup Sequence, step 6): records the most recent raw button press
   // for display, by index into Buttons::Index. While this screen is
   // active, SnipsController.ino routes every button's press edge here
   // instead of through the usual nav calls (onUp()/onDown()/onEnter()),

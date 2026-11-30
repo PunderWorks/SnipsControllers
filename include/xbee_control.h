@@ -5,15 +5,10 @@
 #include "droid_switcher.h"
 #include "xbee_api.h"
 #include "xbee_role.h"
-#if defined(SNIPS_BOARD_V2)
 #include "xbee_uart.h"
-#else
-#include "xbee_spi.h"
-#endif
 
 // Real XbeeTransport (see droid_switcher.h), over the board's XBee link:
-// SPI on V1 (xbee_spi.h), UART to the optional carrier on V2
-// (xbee_uart.h). Exact AT command sequencing (NR for leave, ID for the new
+// UART to the optional carrier (xbee_uart.h). Exact AT command sequencing (NR for leave, ID for the new
 // PAN, AC to apply and trigger rejoin) is this class's best-effort
 // reading of Digi's XBee3 manual, not yet validated against real
 // hardware — confirm during this PR's bring-up and adjust here if the
@@ -72,10 +67,6 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   }
 
  private:
-#if defined(SNIPS_BOARD_V2)
   XbeeUart link_;
-#else
-  XbeeSpi link_;
-#endif
   XbeeApi api_;
 };

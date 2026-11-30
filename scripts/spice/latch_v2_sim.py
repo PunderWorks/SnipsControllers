@@ -19,17 +19,77 @@ falls it kicks the gate down, so the returning pull-up has real ground to make u
   offheld   the same with the button still held: off comes on release
   ratio     the same as off at both extremes of the two capacitors' ratio
 
-Reuses the models and solver wrapper in latch_sim.py. The netlist mirrors PCB/v2.x/snips/stackup/board.kdl by
+The netlist mirrors PCB/v2.x/snips/stackup/board.kdl by
 hand, so update it when those values or that topology change. See README.md for what is not modeled.
 
     python3 scripts/spice/latch_v2_sim.py          # exit 1 on any failure
 """
+import ctypes
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import latch_sim as ls
+
+# ---- ngspice loader, device models and limits ----
+LIB_CANDIDATES = [
+    os.environ.get("NGSPICE_LIB"),
+    "/Applications/KiCad/KiCad.app/Contents/PlugIns/sim/libngspice.dylib",
+    "/opt/homebrew/lib/libngspice.dylib",
+    "/usr/local/lib/libngspice.dylib",
+    "libngspice.so",
+]
+
+# Component values shared by the latch, mirroring PCB/v2.x/snips/stackup/board.kdl.
+R_BTN_PU1 = "100k"
+C_DBNC1 = "100n"
+R_LATCH_G1 = "1Meg"
+R_GATE1 = "100k"
+
+V_EN_HIGH = 1.2          # TLV62569 EN VIH max
+
+MODELS = """
+.model QMMBT NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m XTB=1.5 BR=.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=.3085 VJC=.75 FC=.5 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p ITF=.4 VTF=4 XTF=2 RB=10)
+.model DBAT54 D(IS=1.4e-8 N=1.05 RS=3 CJO=10p M=0.4 VJ=0.5 BV=30)
+.model D4148 D(IS=2.52n RS=.568 N=1.752 CJO=4p M=.4 TT=20n)
+.model NAO3400 NMOS(LEVEL=1 VTO={VTHN} KP=5 LAMBDA=0.01)
+.model PAO3401 PMOS(LEVEL=1 VTO={-VTHP} KP=4 LAMBDA=0.01)
+.model SWM SW(RON=1 ROFF=1G VT=0.5 VH=0.1)
+"""
+
+_ng = None
+_callbacks = []
+
+
+def _load():
+    global _ng
+    if _ng is not None:
+        return _ng
+    lib = None
+    for path in LIB_CANDIDATES:
+        if not path:
+            continue
+        try:
+            lib = ctypes.CDLL(path)
+            break
+        except OSError:
+            continue
+    if lib is None:
+        sys.exit("libngspice not found. Install KiCad or set NGSPICE_LIB to a libngspice shared library.")
+    send = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_void_p)
+    exit_ = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_bool, ctypes.c_bool, ctypes.c_int, ctypes.c_void_p)
+    data = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+    cbs = [
+        send(lambda s, i, u: 0),                      # stdout/stderr text
+        send(lambda s, i, u: 0),                      # status text
+        exit_(lambda a, b, c, i, u: 0),
+        data(lambda a, b, c, d: 0),
+        data(lambda a, b, c, d: 0),
+    ]
+    _callbacks.extend(cbs)  # keep alive
+    lib.ngSpice_Init(cbs[0], cbs[1], cbs[2], cbs[3], cbs[4], ctypes.c_void_p(0), None)
+    _ng = lib
+    return lib
+
 
 R_INV_BASE1 = R_INV_PU1 = "220k"
 R_PWR_EN_PD1 = "22k"
@@ -54,13 +114,13 @@ BUMP_S = 0.02         # knock on the button that must not turn the board on
 def core(vthn, vthp, vsys_pwl, sw_pwl, c_latch=C_LATCH_G1, c_fb=C_LATCH_FB1):
     return f"""* v2 latch
 .param VTHN={vthn} VTHP={vthp}
-{ls.MODELS}
+{MODELS}
 .options method=gear reltol=2e-3 abstol=1n vntol=50u gmin=1e-10 itl4=200
 .model SWDR SW(RON=30 ROFF=1G VT=0.5 VH=0.05)
 .model SWBK SW(RON=0.3 ROFF=10Meg VT=0.8 VH=0.2)
 Vsys vsys 0 PWL({vsys_pwl})
-Rbtn v3v3 sense {ls.R_BTN_PU1}
-Cdb sense 0 {ls.C_DBNC1}
+Rbtn v3v3 sense {R_BTN_PU1}
+Cdb sense 0 {C_DBNC1}
 Ssw sense 0 swc 0 SWM
 Vsw swc 0 PWL({sw_pwl})
 Ribase vsys base {R_INV_BASE1}
@@ -69,13 +129,13 @@ Q1 trig base 0 QMMBT
 Ripu vsys trig {R_INV_PU1}
 Dor1 trig latchg D4148
 Dor2 hold latchg D4148
-Rlg latchg 0 {ls.R_LATCH_G1}
+Rlg latchg 0 {R_LATCH_G1}
 Clatch latchg 0 {c_latch}
 Cfb pwren latchg {c_fb}
 Mlatch pwrgate latchg 0 0 NAO3400 W=1 L=1
 Cgs1 latchg 0 550p
 Cgd1 latchg pwrgate 75p
-Rgate vsys pwrgate {ls.R_GATE1}
+Rgate vsys pwrgate {R_GATE1}
 Mpwr pwren pwrgate vsys vsys PAO3401 W=1 L=1
 Cgs2 pwrgate vsys 500p
 Rpd pwren 0 {R_PWR_EN_PD1}
@@ -106,10 +166,10 @@ def shutdown(bod, wpu):
 
 
 def run(net, nodes=("v(latchg)", "v(pwren)", "v(v3v3)")):
-    ng = ls._load()
+    ng = _load()
     ng.ngSpice_Command(b"destroy all")
     lines = [l.encode() for l in net.strip().split("\n")] + [None]
-    ng.ngSpice_Circ((ls.ctypes.c_char_p * len(lines))(*lines))
+    ng.ngSpice_Circ((ctypes.c_char_p * len(lines))(*lines))
     ng.ngSpice_Command(b"run")
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "o.txt")
@@ -185,7 +245,7 @@ def press():
     for v, n, p in CORNERS:
         net = core(n, p, f"0 {v} 4 {v}", "0 0 10m 0 10.01m 1 1.9 1") + buck(v) + "Rw v3v3 hold 100k\n.tran 100u 2 uic\n.end\n"
         t, d = run(net)
-        on = next((t[i] - 0.01 for i in range(len(t)) if t[i] > 0.01 and d["pwren"][i] > ls.V_EN_HIGH), None)
+        on = next((t[i] - 0.01 for i in range(len(t)) if t[i] > 0.01 and d["pwren"][i] > V_EN_HIGH), None)
         out.append((f"press VSYS={v}V VthN={n}V", on is not None and on <= MAX_PRESS_S,
                     "never" if on is None else f"PWR_EN on after {on * 1e3:.0f} ms"))
     return out
@@ -197,7 +257,7 @@ def boot():
         sw = f"0 0 10m 0 10.01m 1 {0.01 + BOOT_PRESS_S} 1 {0.0101 + BOOT_PRESS_S} 0 4 0"
         net = core(n, p, f"0 {v} 4 {v}", sw) + buck(v) + "Rw v3v3 hold 100k\n.tran 100u 3 uic\n.end\n"
         _, d = run(net)
-        out.append((f"boot VSYS={v}V VthN={n}V", d["pwren"][-1] > ls.V_EN_HIGH, f"PWR_EN ends {d['pwren'][-1]:.2f} V"))
+        out.append((f"boot VSYS={v}V VthN={n}V", d["pwren"][-1] > V_EN_HIGH, f"PWR_EN ends {d['pwren'][-1]:.2f} V"))
     return out
 
 
@@ -206,7 +266,7 @@ def upload():
     for v, n, p in CORNERS:
         net = core(n, p, f"0 {v} 6 {v}", "0 0 6 0") + buck(v) + "Rw v3v3 hold 100k\n" + hold_ic(v) + ".tran 500u 5 uic\n.end\n"
         _, d = run(net)
-        out.append((f"upload VSYS={v}V", d["pwren"][-1] > ls.V_EN_HIGH and min(d["v3v3"]) > 2.8, f"gate ends {d['latchg'][-1]:.2f} V"))
+        out.append((f"upload VSYS={v}V", d["pwren"][-1] > V_EN_HIGH and min(d["v3v3"]) > 2.8, f"gate ends {d['latchg'][-1]:.2f} V"))
     return out
 
 
@@ -216,7 +276,7 @@ def unplug():
         pwl = f"0 4.5 20m 4.5 20.05m {b} 1 {b}"
         net = core(1.45, 1.3, pwl, "0 0 1 0") + buck(4.5) + "Rw v3v3 hold 100k\n" + hold_ic(4.5) + ".tran 20u 300m uic\n.end\n"
         _, d = run(net)
-        out.append((f"unplug 4.5->{b}V", d["pwren"][-1] > ls.V_EN_HIGH, f"gate low point {min(d['latchg']):.2f} V"))
+        out.append((f"unplug 4.5->{b}V", d["pwren"][-1] > V_EN_HIGH, f"gate low point {min(d['latchg']):.2f} V"))
     return out
 
 

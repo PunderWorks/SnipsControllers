@@ -48,9 +48,9 @@ void test_soft_reset_and_clock_ready_bits() {
   TEST_ASSERT_EQUAL_HEX8(0x08, Icm42670p::kMclkRdyBit);
 }
 
-// INT1 must be push-pull active-high: GPIO46 has no external pull-up, so
-// an open-drain or active-low INT1 would float or read as constant motion
-// (the bug the QMA6100P driver once had).
+// INT1 must be push-pull active-high: the host pin has no external pull-up,
+// so an open-drain or active-low INT1 would float or read as constant
+// motion.
 void test_int1_is_latched_push_pull_active_high() {
   // INT_CONFIG (p. 51): bit 2 INT1_MODE, bit 1 INT1_DRIVE_CIRCUIT, bit 0
   // INT1_POLARITY.

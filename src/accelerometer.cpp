@@ -5,7 +5,6 @@
 
 #include "icm42670p_registers.h"
 #include "pin_assignment.h"
-#include "qma6100p_registers.h"
 
 namespace {
 
@@ -90,54 +89,19 @@ void configureIcm42670p() {
   writeRegister(kI2cAddress, kRegWomConfig, kWomConfigValue);
 }
 
-void configureQma6100p() {
-  using namespace Qma6100p;
-  // Start from the chip's defaults, as above.
-  writeRegister(kI2cAddress, kRegSoftReset, kSoftReset);
-  delay(20);
-  writeRegister(kI2cAddress, kRegSoftReset, kSoftResetRelease);
-  delay(20);
-
-  writeRegister(kI2cAddress, kRegRange, kRangeValue2g);
-  writeRegister(kI2cAddress, kRegIntEn2, kAnyMotEnAllAxes);
-  writeRegister(kI2cAddress, kRegAnyMotTh, kAnyMotThreshold);
-  writeRegister(kI2cAddress, kRegMotConf0, kAnyMotDuration2Samples);
-  writeRegister(kI2cAddress, kRegIntMap1, kInt1AnyMotBit);
-  writeRegister(kI2cAddress, kRegIntPinConf, kIntPinConfValue);
-  // Read-modify-write: INT_CFG's reset value has bits the datasheet
-  // doesn't describe, so keep them.
-  uint8_t intCfg = 0;
-  readRegister(kI2cAddress, kRegIntCfg, &intCfg);
-  writeRegister(kI2cAddress, kRegIntCfg, intCfg | kIntCfgLatchedClearOnRead);
-  writeRegister(kI2cAddress, kRegPowerMode, kModeBitActive);
-}
-
 }  // namespace
 
 bool Accelerometer::begin() {
   Wire.begin(PinAssignment::kI2cSda, PinAssignment::kI2cScl);
 
-  // Boards from V1.2 on carry the ICM-42670-P; V1.1 and earlier the
-  // QMA6100P, or nothing on the first production run.
   uint8_t id = 0;
-  if (probe(Icm42670p::kI2cAddress) &&
-      readRegister(Icm42670p::kI2cAddress, Icm42670p::kRegWhoAmI, &id) &&
-      id == Icm42670p::kWhoAmIValue) {
-    chip_ = Chip::kIcm42670p;
-  } else if (probe(Qma6100p::kI2cAddress) &&
-             readRegister(Qma6100p::kI2cAddress, Qma6100p::kRegChipId, &id)) {
-    chip_ = Chip::kQma6100p;
-  } else {
-    chip_ = Chip::kNone;
-    return false;
-  }
+  present_ = probe(Icm42670p::kI2cAddress) &&
+             readRegister(Icm42670p::kI2cAddress, Icm42670p::kRegWhoAmI, &id) &&
+             id == Icm42670p::kWhoAmIValue;
+  if (!present_) return false;
 
   pinMode(PinAssignment::kAccelInterrupt, INPUT);
-  if (chip_ == Chip::kIcm42670p) {
-    configureIcm42670p();
-  } else {
-    configureQma6100p();
-  }
+  configureIcm42670p();
   return true;
 }
 
@@ -168,20 +132,13 @@ bool Accelerometer::readSample(uint8_t *out) {
 }
 
 bool Accelerometer::motionDetected() {
-  if (chip_ == Chip::kNone ||
-      digitalRead(PinAssignment::kAccelInterrupt) != HIGH) {
+  if (!present_ || digitalRead(PinAssignment::kAccelInterrupt) != HIGH) {
     return false;
   }
+  // Reading INT_STATUS2 clears the latch, but in LP mode INT1 can take up to
+  // one sample period to fall afterwards (INT_CONFIG1's INT_ASYNC_RESET,
+  // p. 77), so go by the status bits, not the pin.
   uint8_t status = 0;
-  if (chip_ == Chip::kIcm42670p) {
-    // Reading INT_STATUS2 clears the latch, but in LP mode INT1 can take
-    // up to one sample period to fall afterwards (INT_CONFIG1's
-    // INT_ASYNC_RESET, p. 77), so go by the status bits, not the pin.
-    readRegister(Icm42670p::kI2cAddress, Icm42670p::kRegIntStatus2, &status);
-    return Icm42670p::womFired(status);
-  }
-  // Reading INT_ST0 clears the latch (INT_RD_CLR); INT1 latches again on
-  // the next sample if the motion is still going.
-  readRegister(Qma6100p::kI2cAddress, Qma6100p::kRegIntSt0, &status);
-  return true;
+  readRegister(Icm42670p::kI2cAddress, Icm42670p::kRegIntStatus2, &status);
+  return Icm42670p::womFired(status);
 }
