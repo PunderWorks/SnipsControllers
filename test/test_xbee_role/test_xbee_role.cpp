@@ -145,7 +145,7 @@ void test_null_transport_fails_without_crashing() {
                    ensureSleepyEndDeviceRole(nullptr));
 }
 
-// XbeeControl itself (the real XbeeRoleTransport, using XbeeSpi) is
+// XbeeControl itself (the real XbeeRoleTransport, using XbeeUart) is
 // hardware-dependent and excluded from native builds — see platformio.ini.
 
 int main(int argc, char **argv) {

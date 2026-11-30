@@ -8,7 +8,7 @@ footprints had no model or a model path that only existed on an old install
 footprints, both in the board file and in the project's own footprint
 libraries, to the table below. Offsets/rotations were derived by matching each
 model's pins/pegs/legs to the footprint's pads; see
-PCB/v1.x/libraries/3dmodels/README.md for sources.
+PCB/v2.x/snips/libraries/3dmodels/README.md for sources.
 
 KiCad model axes: +X right, +Y up the board (PCB -Y), +Z out of the board.
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-PCB_DIR = REPO / "PCB" / "v1.x"
+PCB_DIR = REPO / "PCB" / "v2.x" / "snips"
 BOARD = PCB_DIR / "snips_controller.kicad_pcb"
 KICAD_3D = os.environ.get(
     "KICAD10_3DMODEL_DIR",
@@ -35,7 +35,6 @@ KICAD_3D = os.environ.get(
 
 LOCAL = "${KIPRJMOD}/libraries/3dmodels"
 STOCK = "${KICAD10_3DMODEL_DIR}"
-SOCKET = f"{STOCK}/Connector_PinSocket_2.00mm.3dshapes/PinSocket_1x10_P2.00mm_Vertical.step"
 
 
 def model(path, offset=(0, 0, 0), rotate=(0, 0, 0)):
@@ -48,21 +47,9 @@ MODELS = {
         model(f"{LOCAL}/USB_C_Receptacle_HRO_TYPE-C-31-M-12.step", (0, -1.05, 0), (0, 0, 180))],
     "Button_Switch_SMD:SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010": [
         model(f"{LOCAL}/SW_Alps_SKRTLAE010.step")],
-    "Espressif:ESP32-S3-WROOM-1": [
-        # Stock KiCad model is centred on the module; this footprint's origin is 3mm
-        # further toward the antenna end than the stock footprint's.
-        model(f"{STOCK}/RF_Module.3dshapes/ESP32-S3-WROOM-1.step", (0, 3, 0))],
-    "SnipsControllers_Custom:SK6812MINI-E-012": [
-        model(f"{STOCK}/LED_SMD.3dshapes/LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount.step")],
-    "SnipsControllers_Custom:QMA6100P": [
-        model(f"{LOCAL}/QMA6100P_LGA-12_2x2mm.step")],
     "BQ25185DLHR:IC_BQ25185DLHR": [
         # SnapEDA model is Y-up; stand it on the board.
         model("${KIPRJMOD}/libraries/BQ25185DLHR/BQ25185DLHR.step", rotate=(-90, 0, 0))],
-    "Xbee3:XB324Z8UTJ": [
-        model(SOCKET),
-        model(SOCKET, (22, 0, 0)),
-        model(f"{LOCAL}/XBee3_TH_UFL_placeholder.step")],
     "SnipsControllers_Custom:GuliKit_HallStick": [
         # ALPS RKJXV1224005 (same footprint family); model origin is 11.4mm above
         # the standoffs that sit on the board.
@@ -71,16 +58,14 @@ MODELS = {
 
 # project footprint library files -> lib_id whose models they should carry
 LIB_FILES = {
-    PCB_DIR / "libraries/Espressif.pretty/ESP32-S3-WROOM-1.kicad_mod": "Espressif:ESP32-S3-WROOM-1",
-    PCB_DIR / "libraries/SnipsControllers_Custom.pretty/SK6812MINI-E-012.kicad_mod": "SnipsControllers_Custom:SK6812MINI-E-012",
-    PCB_DIR / "libraries/SnipsControllers_Custom.pretty/QMA6100P.kicad_mod": "SnipsControllers_Custom:QMA6100P",
     PCB_DIR / "libraries/SnipsControllers_Custom.pretty/GuliKit_HallStick.kicad_mod": "SnipsControllers_Custom:GuliKit_HallStick",
     PCB_DIR / "libraries/BQ25185DLHR.pretty/IC_BQ25185DLHR.kicad_mod": "BQ25185DLHR:IC_BQ25185DLHR",
-    PCB_DIR / "libraries/Xbee3.pretty/XB324Z8UTJ.kicad_mod": "Xbee3:XB324Z8UTJ",
 }
 
-# Footprints that intentionally have no model (board graphics, holes, fiducials).
-NO_MODEL_OK = ("MountingHole:", "Fiducial:", "LOGO", "R2Builders:")
+# Footprints that intentionally have no model (board graphics, holes, fiducials, and the
+# castellated pads the separate XBee carrier board solders onto).
+NO_MODEL_OK = ("MountingHole:", "Fiducial:", "LOGO", "R2Builders:", "PunderWorks_Logo",
+               "XBee_Carrier_Castellated")
 
 
 def fmt(n):

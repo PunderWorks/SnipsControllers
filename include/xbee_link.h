@@ -2,8 +2,8 @@
 
 #include <cstdint>
 
-// One complete XBee API frame at a time, over whichever wire the board
-// uses: SPI on V1 (xbee_spi.h), UART on V2 (xbee_uart.h). Frame data here
+// One complete XBee API frame at a time, over the board's UART link to the
+// XBee carrier (xbee_uart.h). Frame data here
 // excludes the 0x7E delimiter, length and checksum; the link adds and
 // checks those. XbeeApi (xbee_api.h) builds everything else on top.
 class XbeeLink {

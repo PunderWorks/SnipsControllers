@@ -31,18 +31,6 @@ ImuSample still(float pitchUp = 0, float rightUp = 0) {
 
 // ---- mounting ------------------------------------------------------------
 
-void test_v1_2_mapping() {
-  // V1.2: board (X, Y, Z) = (-x, +y, -z).
-  const Raw raw(k1g, k1g / 2, -k1g, k10dps, 0, -k10dps);
-  const ImuSample s = imuSampleFromRaw(raw.bytes, ImuMountings::kV1_2);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, -1.0f, s.accelG[0]);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.5f, s.accelG[1]);
-  TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.0f, s.accelG[2]);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, -10.0f, s.gyroDps[0]);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, s.gyroDps[1]);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.0f, s.gyroDps[2]);
-}
-
 void test_v2_mapping() {
   // V2: board (X, Y, Z) = (-y, -x, -z).
   const Raw raw(k1g, k1g / 2, -k1g, k10dps, -k10dps, 0);
@@ -55,9 +43,9 @@ void test_v2_mapping() {
 }
 
 void test_mountings_are_rotations_not_mirrors() {
-  // A mirror would swap the sense of rotation; both boards must have a
+  // A mirror would swap the sense of rotation; the mounting must have a
   // determinant of +1.
-  const ImuMounting mountings[] = {ImuMountings::kV1_2, ImuMountings::kV2};
+  const ImuMounting mountings[] = {ImuMountings::kV2};
   for (const ImuMounting &m : mountings) {
     int matrix[3][3] = {};
     for (int row = 0; row < 3; ++row) matrix[row][m.from[row]] = m.sign[row];
@@ -164,7 +152,6 @@ void test_fill_uplink() {
 
 int main(int argc, char **argv) {
   UNITY_BEGIN();
-  RUN_TEST(test_v1_2_mapping);
   RUN_TEST(test_v2_mapping);
   RUN_TEST(test_mountings_are_rotations_not_mirrors);
   RUN_TEST(test_flat_is_level);

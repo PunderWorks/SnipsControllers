@@ -8,8 +8,6 @@
 #include "pin_assignment.h"
 #include "xbee_frame.h"
 
-#if defined(SNIPS_BOARD_V2)
-
 namespace {
 
 // Command mode needs this much silence before and after "+++" (the
@@ -141,4 +139,3 @@ bool XbeeUart::readLine(char *out, size_t capacity, unsigned long timeoutMs) {
   return false;
 }
 
-#endif  // SNIPS_BOARD_V2

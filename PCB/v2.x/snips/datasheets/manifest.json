@@ -386,21 +386,6 @@
       "error": "No datasheet URL or all download methods failed",
       "last_attempt": "2026-08-24T03:08:32.726786+00:00"
     },
-    "ESP32-S3-WROOM-1-N8": {
-      "file": "ESP32-S3-WROOM-1-N8_WiFi_BT_module_integrated_flash+crystal+antenna_ESP32-S3_(Xtensa.pdf",
-      "manufacturer": "",
-      "description": "WiFi/BT module, integrated flash+crystal+antenna, ESP32-S3 (Xtensa dual-core, native USB)",
-      "value": "ESP32-S3-WROOM-1-N8",
-      "datasheet_url": "https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf",
-      "downloaded_date": "2026-08-24T03:08:33.382326+00:00",
-      "source": "schematic",
-      "status": "ok",
-      "references": [
-        "U_MCU1"
-      ],
-      "size_bytes": 1280501,
-      "verification": "verified"
-    },
     "DRV5055A2QLPGM": {
       "file": "DRV5055A2QLPGM_50_mV_mT_\u00b142-mT_20-kHz_3.3_5V_TO-92.pdf",
       "manufacturer": "",

@@ -7,7 +7,7 @@
 // the two frame types this firmware needs: local AT Command (0x08) request
 // / response (0x88). Deliberately free of any Arduino/SPI dependency, like
 // thePunderWoman/Amidala's xbee_frame_checksum.h, so it's unit-testable
-// natively. See xbee_spi.h for the SPI-driven transport that uses this.
+// natively. xbee_uart.h is the transport that uses this.
 //
 // All functions here operate on a frame's data — the frame-type byte
 // through the end, NOT including the leading 0x7E/length header or the

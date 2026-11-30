@@ -1,16 +1,16 @@
 # Snips shell
 
-One folder per board/shell revision. Keep old versions; start the next one by copying the folder.
+One folder per shell version (currently `v2.x`, for the V2 board). Start the next one by copying the folder.
 
 ```
 shell/<version>/
-  fusion/SnipsShell.f3d            the Fusion master (plus lib.py, sc_*.json used by the rebuild scripts)
+  fusion/SnipsShell_v2.f3d         the Fusion master (plus lib_v2.py, the rebuild library)
   export/stl, export/step          raw per-part exports from Fusion (as modelled)
   export/print/stl, print/step     print-ready files (oriented, on Z=0), README.md, tools/
   export/reference/                non-printing reference parts
   export/_export_log.txt
   photos/
-PCB/step/<version>/snips_controller.step   the board model for that revision (v1.1, v1.2)
+PCB/v2.x/snips/step/<version>/snips_controller.step   the board model the shell is built around
 ```
 
 ## Exporting from Fusion

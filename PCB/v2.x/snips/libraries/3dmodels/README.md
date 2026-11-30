@@ -26,7 +26,7 @@ U_CHG1 uses the SnapEDA model already in `../BQ25185DLHR/`, rotated -90° about 
 KiCad 10's `SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010` and `USB_C_Receptacle_HRO_TYPE-C-31-M-12`
 footprints point at model files that KiCad 10 does not ship, and that are not in the upstream
 kicad-packages3D repository either.
-The custom footprints (QMA6100P, GuliKit_HallStick, BQ25185DLHR) had no model at all.
+The custom footprints (GuliKit_HallStick, BQ25185DLHR) had no model at all.
 
 ## Caveats
 

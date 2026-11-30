@@ -10,7 +10,7 @@
 namespace Icm42670p {
 
 // I2C address: AP_AD0 (pin 1) tied to GND (p. 32) — see
-// PCB/v1.x/GPIO_table.md.
+// PCB/v2.x/snips/GPIO_table.md's Addresses.
 constexpr uint8_t kI2cAddress = 0x68;
 
 // WHO_AM_I (0x75) reads 0x67 on this part.
@@ -49,14 +49,14 @@ constexpr uint8_t kSoftReset = 1 << 4;
 constexpr uint8_t kMclkRdyBit = 1 << 3;
 
 // INT_CONFIG bits (p. 51). Reset value 0x00 is pulsed, open-drain,
-// active-low, so INT1 doesn't drive GPIO46 (a strap pin) until this
-// driver configures it.
+// active-low, so INT1 doesn't drive the host pin until this driver
+// configures it.
 constexpr uint8_t kInt1PolarityActiveHigh = 1 << 0;
 constexpr uint8_t kInt1DrivePushPull = 1 << 1;
 constexpr uint8_t kInt1ModeLatched = 1 << 2;
 
-// INT1 latched, push-pull, active-high: the same signal the QMA6100P
-// driver gives GPIO46, which has no external pull-up. Latched means a
+// INT1 latched, push-pull, active-high: the host pin has no external
+// pull-up. Latched means a
 // short movement can't be missed between loop passes or during light
 // sleep: INT1 stays high until motionDetected() reads INT_STATUS2.
 constexpr uint8_t kIntConfigValue =
@@ -120,7 +120,7 @@ constexpr uint8_t kIntSource1WomAllAxes = kWomXInt1En | kWomYInt1En | kWomZInt1E
 constexpr uint8_t kIntStatus2WomMask = 0x07;
 
 // WOM_CONFIG. WOM_MODE 1 compares each sample with the previous one (like
-// the QMA6100P's any-motion slope), WOM_INT_DUR 01 asserts on the second
+// an any-motion slope detector), WOM_INT_DUR 01 asserts on the second
 // over-threshold event so a single-sample glitch doesn't count, and WOM_EN
 // turns it on. WOM_INT_DUR and WOM_MODE can't change once WOM_EN is set,
 // so all three go in one write.
@@ -131,8 +131,7 @@ constexpr uint8_t kWomConfigValue =
     kWomIntDurSecondEvent | kWomModeComparePrevious | kWomEnable;
 
 // ACCEL_WOM_{X,Y,Z}_THR: 1g/256 (~3.9 mg) per LSB. 8 -> ~31 mg between
-// successive samples, matching the QMA6100P's tuned any-motion threshold
-// (also ~31 mg). Tune against the once-a-second "active:" log line.
+// successive samples, the threshold tuned on the bench. Tune against the once-a-second "active:" log line.
 constexpr uint8_t kWomThreshold = 0x08;
 
 // True if an INT_STATUS2 reading shows wake-on-motion on any axis.

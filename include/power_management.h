@@ -16,8 +16,7 @@
 // board without the accelerometer or the XBee sleep pin doesn't need
 // special-casing here at all. Callers on such a board simply never pass
 // true for accelerometer activity, and the XBee sleep stage's hardware
-// action (driving the sleep pin) is a no-op on unwired hardware — see
-// PCB/v1.x/GPIO_table.md's Accelerometer section.
+// action (driving the sleep pin) is a no-op with no XBee carrier fitted.
 //
 // The idle stages (OLED off, XBee sleep) run in that order, each after
 // its own timeout counted from the previous stage that's in use. Either

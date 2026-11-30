@@ -49,13 +49,18 @@ them) for a 3 x 1 mm strap loop. Slots are narrow and tall with rounded ends, so
   `Trigger` was regenerated for this, so reprint it if you printed an earlier one.
 - The trigger spring slots (ear slot and fixed-leg groove) are 0.8 mm wide, parametric (`trig_leg_slot`, `trig_groove_w`). Print a short test coupon first if the 0.35 mm wire does not slide in, and ream rather than change the model.
 - The rib pillar (`trig_pil_*`) supports the rib so the BottomShell needs no support there.
-- Spring, post and screw details are unchanged from v1.1 (see `shell/v1.1/export/print/README.md` and `claude/trigger-torsion-spring.md` in the Snips project): 0.35 mm wire torsion spring, M2 x 12 self-tapping screws.
+- Trigger return spring (not printed): a steel torsion spring of 0.35 mm wire, coil ID 3.65 mm / OD 4.35 mm, 2 turns,
+  legs 6.5 mm straight plus a 1.5 mm 90 degree hook on each end, about 180 degrees between the legs at rest, on the
+  printed D-post. The pull winds the coil tighter; expect roughly 0.5 N at a 30 mm lever at rest (an estimate; tune on
+  the bench). More detail: `claude/trigger-torsion-spring.md` in the Snips project.
+- PCB / shell screws: four **M2 x 12 mm** self-tapping screws (pan or button head, head under 4.4 mm), up from the belly
+  through the PCB holes into the top-shell posts. Use a driver with at least 13 mm of reach.
 - `../reference/` holds non-printing parts (XBee carrier, thumbstick knob, spring, OLED, 14500 cell, contact clip, contacts block) in the same coordinates for checking fit.
 
 ## Regenerating
 Run from `tools/` (they find `export/stl|step` and `print/` from their own location; override with `SNIPS_EXPORT_DIR` / `SNIPS_PRINT_DIR`):
 `python export_print.py` (STL) and `python step_orient.py` (STEP). Orientations live in `export_print_cfg.py`.
-Needs numpy, scipy, trimesh, rtree and build123d. (`build_sup.py`, `gen_buck.py`, `gen_supports.py` are carried over from v1.1 and not used for v2.)
+Needs numpy, scipy, trimesh, rtree and build123d. (`build_sup.py`, `gen_buck.py`, `gen_supports.py` generate breakaway supports and support bucks, which v2 doesn't use.)
 
 ## Trigger post lock (BottomShell and BottomShell_Pouch)
 The post is dropped into the U-slots with its neck lined up with the two lips, then pushed 1 mm toward -x (`lk_slide`): the left end goes into a

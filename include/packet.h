@@ -42,8 +42,7 @@ struct UplinkPacket {
   // disconnected immediately instead of waiting out a timeout.
   uint8_t flags = 0;
 
-  // kImuTiltValid / kImuRatesValid. Boards with no IMU send 0; the
-  // QMA6100P (V1.1 and earlier) has no gyroscope.
+  // kImuTiltValid / kImuRatesValid. 0 if the IMU didn't answer at boot.
   uint8_t imuFlags = 0;
   int8_t pitchDeg = 0;   // -90..90, + with the stick end raised
   int8_t rollDeg = 0;    // -90..90, + with the right edge raised
