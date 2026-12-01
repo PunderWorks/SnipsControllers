@@ -28,7 +28,7 @@ placed as `ControllerA_Ref` / `ControllerB_Ref`); they are not re-exported here.
 | Part | What it is |
 |---|---|
 | `Body` | Outer case (white), floor, 4 mm walls, lid-locating lip on the front and ends, magnet boss inside the front wall, three hinge knuckles on the back. Blue inlays: Large Data Port, utility arms, coin slots, centre vent frame; every other panel is a 0.8 mm white inset |
-| `Lid` | Grey dome lid: skirt, rounded top, magnet boss, two hinge knuckles. Blue base band, panel row and pie panels; red PSI |
+| `Lid` | Grey dome lid: skirt, dome top (45 deg chamfer rounding into the walls, so it prints top-down without supports), magnet boss, two hinge knuckles. Blue base band, panel row and pie panels; red PSI |
 | `Insert_Std` / `Insert_Pouch` | Drop-in insert with the two controller pockets; print the one that matches your shells (they differ only in the belly-side wall) |
 | `LidInsert` | Plate that seats in the lid ceiling with one hold-down pad per controller |
 
@@ -54,6 +54,10 @@ Overall: 120.8 x 51 mm footprint (57.4 mm over the hinge), 103.7 mm tall closed.
   The lid stops at 105 deg (`lid_open_deg`): the squared outer corner of each body knuckle meets the lid's back wall, so the lid
   stays open just past vertical. The swing was checked in 0.5 deg steps: the lid, its inlays and `LidInsert` clear the body,
   both inserts and both controllers from 0 deg to the stop (first contact at 105.25-105.5 deg).
+- **Dome.** The lid prints top-down. Its top edge is a 45 deg chamfer (`dome_ch`, 8 mm) rounded into the side walls
+  (`dome_r`, 6 mm), so no surface overhangs past 45 deg; the cavity chamfer (`dome_in_ch`) runs parallel to it so the
+  wall stays `lid_wall` thick. The lid knuckles carry 45 deg gussets and the magnet boss rises into the ceiling, for the
+  same reason. `overhangs()` in `lib_case.py` lists any face past 45 deg in print orientation.
 - **Colours.** Inlays are 1 mm deep (`inlay_d`) separate bodies in flush pockets, so each colour is its own part in the
   print files. Panel layouts are the `R2_LAYOUT` table in `lib_case.py` (face-local mm), matched to a reference photo.
 

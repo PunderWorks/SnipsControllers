@@ -20,7 +20,7 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 | Part | Colours | Orientation | Supports |
 |---|---|---|---|
 | Body | white + blue | floor on the bed, open top up (as modelled) | none. Hinge knuckles have a 45 deg underside into the back wall; panel insets and inlay pockets are on vertical walls |
-| Lid | grey + blue + red | rim and hinge knuckles on the bed, dome up (as modelled) | none expected. The ceiling bridges about 40 mm between the 45 deg cavity chamfers: check the bridge in the slicer preview. The magnet boss has a 1.6 mm overhang where it steps out over the body lip (fine). The lid knuckles touch the bed on a tangent line, so a brim helps |
+| Lid | grey + blue + red | **dome top on the bed** (the pie panels print as the first layers), rim up | none. The dome is a 45 deg chamfer that rounds into the side walls, so nothing overhangs past 45 deg; the hinge knuckles have 45 deg gussets underneath in this orientation, and the magnet boss runs up into the ceiling along the 45 deg cavity chamfer. Only the 2.3 mm pin holes bridge. Sliced top-down, the slicer adds no supports (12/1); not yet printed in this shape. (Earlier versions had a dome rounding that needed supports this way up.) |
 | Insert_Std | one colour | floor on the bed, pockets up | none. Print this one for standard (14500) shells |
 | Insert_Pouch | one colour | floor on the bed, pockets up | none. Print this one for pouch-cell shells |
 | LidInsert | one colour | ceiling side on the bed, pads up | none. The plate edge is a 45 deg chamfer |
@@ -44,7 +44,7 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
    through the body knuckles by hand; if it ends up loose, a drop of CA in one outer body knuckle holds it. Keep glue out of
    the lid knuckles.
 3. **Inserts.** Drop the matching insert into the body (0.2 mm per side slip fit, `ins_clr`). Press `LidInsert` up into the
-   lid ceiling (its chamfered edge nests in the lid's chamfered top corners) and fix it with a few glue dots or tape. It fits
+   lid ceiling (its chamfered edge nests in the lid's chamfered top corners, and a notch clears the magnet boss) and fix it with a few glue dots or tape. It fits
    either way round: the two pads are 180 deg symmetric.
 4. **Felt (optional).** Line the pocket walls and the pad faces with 0.5 mm felt.
 

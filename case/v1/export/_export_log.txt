@@ -21,3 +21,11 @@ Reference controllers not exported: they come from shell/v2.x/export/step.
 Lid            raw + print STL (8304 triangles) and STEP, Lid.3mf re-exported. Lid_Blue / Lid_Red unchanged.
 Body, Insert_Std, Insert_Pouch, LidInsert: geometry unchanged (re-export differed only in timestamps; kept as committed).
 Fusion archive ../fusion/SnipsCase_v1.f3d re-exported.
+
+2026-12-01, from Fusion document "Snips Case v6", rebuilt from lib_case.py, for printing the lid top-down without supports:
+dome is now a 45 deg chamfer (dome_ch 8 mm) rounded into the walls (dome_r 6 mm); cavity chamfer dome_in_ch follows it
+(5.91 mm); lid knuckles have 45 deg gussets; the lid magnet boss runs up into the ceiling; back dome panels raised to
+79-89 mm; LidInsert notched around the boss and narrower (lid_ins_e 4.11 mm). Lid print files are now top-down.
+Lid, Lid_Blue, Lid_Red, LidInsert: raw + print STL/STEP and Lid.3mf, LidInsert.3mf re-exported.
+Body, Body_Blue, Insert_Std, Insert_Pouch: geometry unchanged (re-export differed only in triangle order and
+timestamps; kept as committed). Fusion archive ../fusion/SnipsCase_v1.f3d re-exported.
