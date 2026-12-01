@@ -424,9 +424,9 @@ void setup() {
 
   // Proof of which build is flashed, and why the chip last reset (a
   // watchdog reset shows up here).
-  Serial.printf("Snips Controller %s, firmware %s, reset: %s\n",
+  Serial.printf("Snips Controller %s, firmware %s (%s), reset: %s\n",
                 PinAssignment::kBoardName, Firmware::kVersion,
-                resetReasonName(esp_reset_reason()));
+                Firmware::kCommit, resetReasonName(esp_reset_reason()));
 
   // If the battery is already at/below the critical threshold the
   // instant the device is turned on (e.g. it sat unused long enough to

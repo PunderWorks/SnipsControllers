@@ -2,25 +2,36 @@ import subprocess
 
 Import("env")
 
-# Firmware version shown on the on-device Device Info screen (see
-# menu.cpp's kDeviceInfo render case) — the repo has no tag-based release
-# process yet, so this is just the current commit, which is still exactly
-# what you want on a bring-up device: proof of what's actually flashed.
-# Once real version tags exist, `git describe` picks them up automatically
-# with no code changes needed here.
-def firmware_version():
+# The firmware version itself is FIRMWARE_SEMVER in include/firmware_version.h.
+# This adds what only the build can know: the commit it came from (for the
+# boot log) and whether the working tree had uncommitted changes, which
+# turns the shown version into "<semver>-dev".
+
+
+def git(*args):
+    return subprocess.run(
+        ["git", *args],
+        cwd=env["PROJECT_DIR"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def commit_and_dirty():
     try:
-        return (
-            subprocess.check_output(
-                ["git", "describe", "--tags", "--always", "--dirty"],
-                cwd=env["PROJECT_DIR"],
-                stderr=subprocess.DEVNULL,
-            )
-            .decode()
-            .strip()
-        )
+        head = git("rev-parse", "--short", "HEAD")
+        if head.returncode != 0:
+            return "unknown", True
+        # Tracked files only, like `git describe --dirty`: a stray untracked
+        # file doesn't make a build "-dev".
+        dirty = git("diff", "--quiet", "HEAD").returncode != 0
+        return head.stdout.decode().strip(), dirty
     except Exception:
-        return "unknown"
+        # No git: can't show the build matches a commit, so call it -dev.
+        return "unknown", True
 
 
-env.Append(CPPDEFINES=[("FIRMWARE_VERSION", '\\"%s\\"' % firmware_version())])
+commit, dirty = commit_and_dirty()
+env.Append(CPPDEFINES=[("FIRMWARE_COMMIT", '\\"%s\\"' % commit)])
+if dirty:
+    env.Append(CPPDEFINES=["FIRMWARE_DIRTY"])

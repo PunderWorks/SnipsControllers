@@ -395,8 +395,9 @@ class MenuController {
   bool droidStoreChanged_ = false;
   TextEntryWidget nameEntry_{TextEntryWidget::CharSet::kAlphanumeric};
   TextEntryWidget panIdEntry_{TextEntryWidget::CharSet::kHex};
-  TextEntryWidget linkKeyEntry_{TextEntryWidget::CharSet::kHex,
-                                DroidEntry::kMaxLinkKeyLength};
+  // Typed as text, stored as hex (see link_key.h).
+  TextEntryWidget linkKeyEntry_{TextEntryWidget::CharSet::kAlphanumeric,
+                                LinkKey::kMaxTextLength};
   bool encryptionChoiceOn_ = false;
   int droidOptionsRowIndex_ = 0;
   bool editingLinkKey_ = false;
