@@ -317,8 +317,9 @@ PARAMS_2 = [
     ('lip_r', 'body_r - (body_wall - lip_t)', 'Lip outer plan corner radius'),
     ('lid_wall', 'body_wall - lip_t - lip_clr', 'Lid skirt wall thickness'),
     ('lid_r_in', 'lip_r + lip_clr', 'Lid cavity plan corner radius'),
-    ('dome_r', '9 mm', 'Lid top-edge rounding (the dome)'),
-    ('dome_in_ch', '3.2 mm', 'Chamfer on the lid cavity top edges (keeps the dome wall at about the skirt thickness; prints upright as a 45 deg overhang)'),
+    ('dome_ch', '8 mm', 'Lid top-edge 45 deg chamfer (the dome; prints top-down with no overhang past 45 deg)'),
+    ('dome_r', '6 mm', 'Rounding where the dome chamfer meets the side walls (stays within 45 deg of vertical)'),
+    ('dome_in_ch', 'dome_ch + lid_wall * sqrt(2) - lid_wall - lid_ceil', 'Chamfer on the lid cavity top edges, parallel to the dome chamfer so the wall stays lid_wall thick'),
     ('pocket_mouth_ch', '1 mm', 'Lead-in chamfer on the pocket mouths'),
     ('body_base_ch', '0.8 mm', 'Chamfer on the body bottom edge (also stops elephant foot)'),
     ('rim_round', '0.8 mm', 'Small rounding on the body rim and lid skirt outer edges'),
@@ -420,7 +421,8 @@ def build_lid(root, des):
     rrect(sk, des, '-out_hx', 'out_hx', '-out_hy', 'out_hy', 'body_r')
     body = ext(c, outer_profile(sk), 'rim_z', 'lid_top_z - rim_z', FE.NewBodyFeatureOperation, 'Lid block').bodies.item(0)
     body.name = 'Lid'
-    fillet(c, horizontal_edges_at(body, ev_mm(des, 'lid_top_z')), 'dome_r', 'Dome rounding')
+    chamfer(c, horizontal_edges_at(body, ev_mm(des, 'lid_top_z')), 'dome_ch', 'Dome chamfer')
+    fillet(c, horizontal_edges_at(body, ev_mm(des, 'lid_top_z - dome_ch')), 'dome_r', 'Dome rounding')
     # cavity as a tool body with chamfered top edges, cut from the lid
     sk2 = xy_sketch(c, 'Lid cavity')
     rrect(sk2, des, '-(lip_hx + lip_clr)', 'lip_hx + lip_clr', '-(lip_hy + lip_clr)', 'lip_hy + lip_clr', 'lid_r_in')
@@ -528,10 +530,15 @@ def build_magnets(root, des):
         rrect(skn, des, '-(mag_boss_hx + ins_clr)', 'mag_boss_hx + ins_clr', '-(ins_hy + 1 mm)', '-(mag_boss_y1 - ins_clr)')
         ext(ci, outer_profile(skn), '0 mm', 'ins_top_z', FE.CutFeatureOperation, 'Magnet boss notch', ib)
     lo = occ_named(root, 'Lid'); lo.activate(); cl = lo.component; lb = cl.bRepBodies.item(0)
-    # upper part (first, so the lower part joins onto it): from just above the lip up to where the cavity chamfer starts, tied into the skirt wall
-    sku = xy_sketch(cl, 'Magnet boss lid web')
-    rrect(sku, des, '-mag_boss_hx', 'mag_boss_hx', '-(lip_hy + lip_clr + 0.5 mm)', '-mag_boss_y1')
-    ext(cl, outer_profile(sku), 'ins_top_z', 'lid_in_z - dome_in_ch - ins_top_z', FE.JoinFeatureOperation, 'Magnet boss lid web', lb)
+    # upper part (first, so the lower part joins onto it): from just above the lip up into the ceiling, tied into the
+    # skirt wall and following the cavity chamfer at 45 deg, so nothing overhangs whichever way up the lid prints
+    yw = YZ(cl, des, 'Magnet boss lid web')
+    yw.poly([('-mag_boss_y1', 'ins_top_z'),
+             ('-(lip_hy + lip_clr + 0.5 mm)', 'ins_top_z'),
+             ('-(lip_hy + lip_clr + 0.5 mm)', 'lid_in_z - dome_in_ch - 0.5 mm'),
+             ('-(lip_hy + lip_clr) + dome_in_ch', 'lid_in_z + 0.5 mm'),
+             ('-mag_boss_y1', 'lid_in_z + 0.5 mm')])
+    yw.extrude_x(outer_profile(yw.sk), '-mag_boss_hx', '2 * mag_boss_hx', FE.JoinFeatureOperation, 'Magnet boss lid web', lb)
     # lower part (overlaps the web by 0.4 mm): inside the notch, clear of the front lip
     skl = xy_sketch(cl, 'Magnet boss lid')
     rrect(skl, des, '-mag_boss_hx', 'mag_boss_hx', '-(in_hy - ins_clr)', '-mag_boss_y1')
@@ -649,12 +656,17 @@ def build_hinge(root, des):
              ('hinge_ay + hinge_od / 2', 'rim_z')])
     for k in (0, 2, 4):
         yz.extrude_x(all_profiles(yz.sk), _seg_x0(k), 'hinge_seg', FE.JoinFeatureOperation, 'Body knuckle %d' % (k + 1), body)
-    # lid knuckles 1, 3: round, sitting on the lid bed plane, web back to the lid wall
+    # lid knuckles 1, 3: round, tangent to the rim plane
     lo = occ_named(root, 'Lid'); lo.activate(); cl = lo.component; lid = cl.bRepBodies.item(0)
     yl = YZ(cl, des, 'Hinge lid knuckle')
     yl.circle('hinge_ay', 'hinge_az', 'hinge_od')
-    yl.poly([('out_hy - 0.5 mm', 'rim_z'), ('hinge_ay', 'rim_z'), ('hinge_ay', 'hinge_az + hinge_od / 2'),
-             ('out_hy - 0.5 mm', 'hinge_az + hinge_od / 2')])
+    # web back to the wall, plus a 45 deg gusset over the outer top quarter of the knuckle: that quarter is the
+    # underside when the lid prints top-down
+    # (the gusset runs on at 45 deg until it meets the back wall, so it has no flat ledge either)
+    yl.poly([('out_hy - 0.5 mm', 'rim_z'), ('hinge_ay', 'rim_z'),
+             ('hinge_ay + hinge_od / 2 * sqrt(0.5)', 'hinge_az + hinge_od / 2 * sqrt(0.5)'),
+             ('out_hy', 'hinge_az + hinge_od * sqrt(0.5) + hinge_ay - out_hy'),
+             ('out_hy - 0.5 mm', 'hinge_az + hinge_od * sqrt(0.5) + hinge_ay - out_hy')])
     for k in (1, 3):
         yl.extrude_x(all_profiles(yl.sk), _seg_x0(k), 'hinge_seg', FE.JoinFeatureOperation, 'Lid knuckle %d' % (k + 1), lid)
     # pin hole through all knuckles
@@ -824,7 +836,7 @@ R2_LAYOUT = {
     ],
     ('Lid', 'front', 'PSI Red'): [_circ(5, 81, 7)],                        # front PSI
     ('Lid', 'front', 'Recess'): [_ring(19, 81, 8, 5)],                     # holoprojector
-    ('Lid', 'back', 'R2 Blue'): [_rect(c - 4.5, c + 4.5, 76, 88, 1) for c in (-40, -24, -8, 8, 24, 40)],
+    ('Lid', 'back', 'R2 Blue'): [_rect(c - 4.5, c + 4.5, 79, 89, 1) for c in (-40, -24, -8, 8, 24, 40)],   # above the knuckle gussets
     ('Lid', 'right', 'R2 Blue'): [_rect(-14.5, 14.5, 69.2, 71.2, 0.5), _rect(-12, -3, 73.5, 88, 1), _rect(3, 12, 73.5, 88, 1)],
     ('Lid', 'left', 'R2 Blue'): [_rect(-14.5, 14.5, 69.2, 71.2, 0.5), _rect(-12, -3, 73.5, 88, 1), _rect(3, 12, 73.5, 88, 1)],
     ('Lid', 'top', 'R2 Blue'): [_wedges(0.01, 0.01, 5, 12, 6, 1.5)],       # pie panels, centred on the dome top
@@ -1016,6 +1028,11 @@ def build_lid_insert(root, des):
     plate.name = 'LidInsert'
     zt = ev_mm(des, 'lid_in_z')
     chamfer(c, _outer_loop_edges(plate, zt, des), 'lid_ins_t - 0.4 mm', 'Plate ceiling chamfer')
+    # notch around the lid's magnet boss web, which runs up into the ceiling
+    skn = xy_sketch(c, 'Magnet boss notch')
+    rrect(skn, des, '-(mag_boss_hx + lid_ins_clr)', 'mag_boss_hx + lid_ins_clr', '-(lip_hy + lip_clr + 1 mm)',
+          '-(mag_boss_y1 - lid_ins_clr)')
+    ext(c, outer_profile(skn), 'lid_in_z - lid_ins_t - 1 mm', 'lid_ins_t + 2 mm', FE.CutFeatureOperation, 'Magnet boss notch', plate)
     # pads: A at -X (power button at +Y), B at +X (power button at -Y)
     skp = xy_sketch(c, 'Hold-down pads')
     rrect(skp, des, '-pad_x1', '-pad_x0', '-pad_y0', 'pad_y1', '1 mm')
@@ -1079,7 +1096,7 @@ PARTS = ['Body', 'Lid', 'Insert_Std', 'Insert_Pouch', 'LidInsert']
 # part -> (rotations [(axis, deg)], note). The rest of the placement is: centred on XY, lowest point on Z = 0.
 PRINT_ORI = {
     'Body': ([], 'floor on the bed, open top up (as modelled)'),
-    'Lid': ([], 'rim and hinge knuckles on the bed, dome up (as modelled)'),
+    'Lid': ([('x', 180)], 'dome top on the bed (pie panels on the first layers), rim up'),
     'Insert_Std': ([], 'floor on the bed, pockets up (as modelled)'),
     'Insert_Pouch': ([], 'floor on the bed, pockets up (as modelled)'),
     'LidInsert': ([('x', 180)], 'ceiling side on the bed, pads up'),
@@ -1189,3 +1206,39 @@ def export_all(des, out_dir, tmp_dir, label):
 def export_f3d(des, path):
     em = des.exportManager
     em.execute(em.createFusionArchiveExportOptions(path))
+
+
+def overhangs(body, rots, max_deg=45.0, bed_tol_mm=0.05, samples=5):
+    """Faces of `body` that overhang more than max_deg from vertical in print orientation (rotations as in
+    PRINT_ORI, lowest point on the bed). Returns [(area mm^2, centre (x, y, z) model mm, worst angle deg)]."""
+    m = adsk.core.Matrix3D.create()
+    for ax, deg in rots:
+        r = adsk.core.Matrix3D.create()
+        r.setToRotation(math.radians(deg), V3(*{'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1)}[ax]), P3(0, 0, 0))
+        m.transformBy(r)
+    def zp(p):
+        q = p.copy(); q.transformBy(m); return q.z
+    zmin = min(zp(v.geometry) for v in body.vertices) if body.vertices.count else 0
+    lim = -math.cos(math.radians(max_deg)) - 1e-3
+    out = []
+    for f in body.faces:
+        ev = f.evaluator
+        rng = ev.parametricRange(); pmin, pmax = rng.minPoint, rng.maxPoint
+        worst = 0.0; bad = False
+        for i in range(samples):
+            for j in range(samples):
+                uv = adsk.core.Point2D.create(pmin.x + (pmax.x - pmin.x) * (i + 0.5) / samples,
+                                              pmin.y + (pmax.y - pmin.y) * (j + 0.5) / samples)
+                ok1, p = ev.getPointAtParameter(uv)
+                ok2, n = ev.getNormalAtParameter(uv)
+                if not (ok1 and ok2) or f.isPointOnFace(p) is False:
+                    continue
+                n2 = n.copy(); n2.transformBy(m)
+                if n2.z < lim and (zp(p) - zmin) * 10 > bed_tol_mm:
+                    bad = True
+                    ov = 90.0 - math.degrees(math.acos(max(-1.0, min(1.0, -n2.z))))   # 90 = flat ceiling
+                    worst = max(worst, ov)
+        if bad:
+            c = f.pointOnFace
+            out.append((round(f.area * 100, 2), (round(c.x * 10, 1), round(c.y * 10, 1), round(c.z * 10, 1)), round(worst, 1)))
+    return out
