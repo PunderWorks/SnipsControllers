@@ -328,11 +328,25 @@ const char *resetReasonName(esp_reset_reason_t reason) {
   }
 }
 
+// "battery" command: one fresh VSYS reading, raw and calibrated, next to
+// what the display shows, to compare with a multimeter on the cell.
+void printBatteryReading() {
+  const int raw = analogRead(PinAssignment::kVsysSense);
+  const int pinMillivolts = analogReadMilliVolts(PinAssignment::kVsysSense);
+  Serial.printf(
+      "VSYS: raw %d, pin %d mV, VSYS %.3f V, %d%% now, %d%% shown\n", raw,
+      pinMillivolts, batteryMonitor.vsysVoltsFor(pinMillivolts),
+      batteryMonitor.percentForPinMillivolts(pinMillivolts),
+      batteryLevelFilter.percent());
+}
+
 // Bring-up commands from the serial monitor (see serial_command.h).
 void handleSerialCommands() {
   while (Serial.available() > 0) {
-    if (serialCommandReader.feed(static_cast<char>(Serial.read())) ==
-        SerialCommand::kHang) {
+    const SerialCommand command =
+        serialCommandReader.feed(static_cast<char>(Serial.read()));
+    if (command == SerialCommand::kBattery) printBatteryReading();
+    if (command == SerialCommand::kHang) {
       Serial.println("Hanging: the watchdog should reboot the board in 5 s.");
       while (true) {
       }
@@ -403,8 +417,10 @@ void setup() {
   // low_battery.h): unlike the running-countdown case, no session has
   // started yet, so there's nothing to gracefully wind down.
   {
-    const int rawVsysAtBoot = analogRead(PinAssignment::kVsysSense);
-    const int bootBatteryPercent = batteryMonitor.percentFor(rawVsysAtBoot);
+    const int vsysPinMillivoltsAtBoot =
+        analogReadMilliVolts(PinAssignment::kVsysSense);
+    const int bootBatteryPercent =
+        batteryMonitor.percentForPinMillivolts(vsysPinMillivoltsAtBoot);
     if (bootBatteryPercent <= BatteryThresholds::kCriticalPercent) {
       Serial.println("Battery critical at boot -- powering off.");
       if (oledDisplay.begin()) {
@@ -772,7 +788,8 @@ void loop() {
     Serial.println("Stick deadzone saved.");
   }
 
-  const int rawVsys = analogRead(PinAssignment::kVsysSense);
+  // Calibrated millivolts, not a raw count: see battery.h.
+  const int vsysPinMillivolts = analogReadMilliVolts(PinAssignment::kVsysSense);
   const bool stat1High = digitalRead(PinAssignment::kChargeStat1) == HIGH;
   const bool stat2High = digitalRead(PinAssignment::kChargeStat2) == HIGH;
 
@@ -824,7 +841,7 @@ void loop() {
 
   // Smoothed, with hysteresis, so the reported percent doesn't flicker
   // between neighbours from ADC noise — see battery_level_filter.h.
-  const int batteryPercent = batteryLevelFilter.update(rawVsys, now);
+  const int batteryPercent = batteryLevelFilter.update(vsysPinMillivolts, now);
   const ChargeState chargeState =
       batteryMonitor.chargeStateFor(stat1High, stat2High);
 

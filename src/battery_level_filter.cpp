@@ -1,12 +1,12 @@
 #include "battery_level_filter.h"
 
-int BatteryLevelFilter::update(int rawAdc, unsigned long nowMs) {
-  const float raw = static_cast<float>(rawAdc);
+int BatteryLevelFilter::update(int pinMillivolts, unsigned long nowMs) {
+  const float millivolts = static_cast<float>(pinMillivolts);
   if (!primed_) {
     primed_ = true;
-    smoothedRaw_ = raw;
+    smoothedMillivolts_ = millivolts;
     lastMs_ = nowMs;
-    reported_ = monitor_.percentFor(rawAdc);
+    reported_ = monitor_.percentForPinMillivolts(pinMillivolts);
     return reported_;
   }
 
@@ -15,9 +15,9 @@ int BatteryLevelFilter::update(int rawAdc, unsigned long nowMs) {
   lastMs_ = nowMs;
   const float alpha = static_cast<float>(elapsedMs) /
                       static_cast<float>(kTimeConstantMs + elapsedMs);
-  smoothedRaw_ += alpha * (raw - smoothedRaw_);
+  smoothedMillivolts_ += alpha * (millivolts - smoothedMillivolts_);
 
-  const float exact = monitor_.percentExactFor(smoothedRaw_);
+  const float exact = monitor_.percentExactForPinMillivolts(smoothedMillivolts_);
   const float distance = exact - static_cast<float>(reported_);
   if (distance >= 0.5f + kHysteresisPercent ||
       distance <= -(0.5f + kHysteresisPercent)) {

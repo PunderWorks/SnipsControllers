@@ -36,22 +36,26 @@ class BatteryMonitor {
   // so HIGH/LOW here is the real electrical state, no polarity inversion).
   ChargeState chargeStateFor(bool stat1High, bool stat2High) const;
 
-  // Raw ADC (0-4095, ESP32 12-bit) -> battery percentage (0-100), via the
-  // VSYS divide-by-3 network (R_VSYS1/R_VSYS2, see PCB/v2.x/snips/GPIO_table.md) and a
-  // linear approximation between empty/full cell voltage. Assumes the ADC
-  // is configured for its default ~3.3V full-scale range — confirm against
-  // real hardware, and note a linear curve is a simplification of a real
-  // Li-ion discharge curve, good enough for a v1 estimate.
-  int percentFor(int rawAdc) const;
+  // VSYS sense pin voltage in millivolts (from analogReadMilliVolts(),
+  // which applies the ESP32-S3's factory ADC calibration) -> VSYS in
+  // volts, through the divide-by-3 network (R_VSYS1/R_VSYS2, see
+  // PCB/v2.x/snips/GPIO_table.md).
+  float vsysVoltsFor(float pinMillivolts) const;
 
-  // Same mapping as percentFor(), but unrounded (0.0-100.0) and taking a
-  // fractional raw reading, so an averaged ADC value keeps its precision.
-  float percentExactFor(float rawAdc) const;
+  // VSYS sense pin millivolts -> battery percentage (0-100), along a
+  // Li-ion discharge curve (see kDischargeCurve in battery.cpp). Takes the
+  // calibrated pin voltage, not a raw ADC count: raw counts on the S3 are
+  // not a fixed fraction of 3.3 V, and their gain and offset vary from
+  // chip to chip. Always 0-100: readings above the curve's top point
+  // (4.05 V: a cell straight off the charger, or VSYS held at 4.5 V on
+  // USB) are 100, and readings below its bottom point are 0.
+  int percentForPinMillivolts(int pinMillivolts) const;
+
+  // Same mapping as percentForPinMillivolts(), but unrounded (0.0-100.0)
+  // and taking a fractional reading, so an averaged value keeps its
+  // precision.
+  float percentExactForPinMillivolts(float pinMillivolts) const;
 
  private:
-  static constexpr int kAdcMaxCounts = 4095;
-  static constexpr float kAdcFullScaleVolts = 3.3f;
   static constexpr float kVsysDividerRatio = 3.0f;
-  static constexpr float kEmptyVoltage = 3.0f;
-  static constexpr float kFullVoltage = 4.2f;
 };
