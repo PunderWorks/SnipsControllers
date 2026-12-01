@@ -37,6 +37,8 @@ pio test -e native
 
 **Scope.** Keep changes focused. A bug fix doesn't need surrounding cleanup; a feature doesn't need to redesign adjacent code. If you spot something unrelated worth fixing, open a separate issue or PR.
 
+**Firmware version.** The firmware uses [semver](https://semver.org), set by `FIRMWARE_SEMVER` in `include/firmware_version.h` and shown on the controller's Device Info screen. Bump it in a PR that releases a change: MAJOR when something Amidala or saved settings must match changes (the packet format, a persisted layout), MINOR for a feature, PATCH for a fix. A build with uncommitted changes shows `-dev` after the version, and the boot log also prints the commit.
+
 **Commit style.** Write commit messages that explain *why*, not just what. Keep the subject line under 72 characters; add a body when context helps.
 
 **Thank you!** We appreciate you giving this project your valuable time and effort.

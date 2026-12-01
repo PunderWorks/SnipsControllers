@@ -3,6 +3,7 @@
 #include <string>
 
 #include "buttons.h"
+#include "firmware_version.h"
 #include "menu.h"
 
 void setUp(void) {}
@@ -1551,10 +1552,11 @@ void test_render_device_info() {
   TEST_ASSERT_EQUAL_STRING("Device Info", screen.line(0));
   // Default before SnipsController.ino ever calls setDeviceSerialLow().
   TEST_ASSERT_EQUAL_STRING("XBee SL: (unknown)", screen.line(1));
-  // The native test build has no FIRMWARE_VERSION define (that's injected
-  // by scripts/firmware_version.py for the real esp32s3 build only), so
-  // this is firmware_version.h's fallback.
-  TEST_ASSERT_EQUAL_STRING("FW: dev", screen.line(2));
+  // The semver from firmware_version.h. The native build never defines
+  // FIRMWARE_DIRTY (scripts/firmware_version.py only runs for esp32s3), so
+  // there's no "-dev" suffix here.
+  const std::string expected = std::string("FW: ") + FIRMWARE_SEMVER;
+  TEST_ASSERT_EQUAL_STRING(expected.c_str(), screen.line(2));
   TEST_ASSERT_EQUAL_STRING("", screen.line(3));
 }
 
