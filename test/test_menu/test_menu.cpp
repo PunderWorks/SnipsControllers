@@ -24,6 +24,41 @@ void selectMainMenuItem(MenuController *menu, MainMenuItem item) {
   }
 }
 
+// Opens a submenu from the main menu and selects (but doesn't enter) the
+// item at `index`, scrolling down from the top like the user would.
+void selectSubmenuItem(MenuController *menu, MainMenuItem submenu,
+                       int index) {
+  selectMainMenuItem(menu, submenu);
+  menu->onEnter(0, 0, 0);
+  for (int i = 0; i < index; ++i) {
+    menu->onDown();
+  }
+}
+
+// Opens Factory Reset, moves from the default Cancel up to Reset, and
+// confirms it.
+void confirmFactoryResetFromMenu(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kFactoryReset);
+  menu->onEnter(0, 0, 0);  // -> confirm screen, Cancel selected
+  menu->onUp();            // -> Reset
+  menu->onEnter(0, 0, 0);  // confirms
+}
+
+// Navigate through the main menu and a submenu and open one of its
+// screens.
+void openDisplayMenuItem(MenuController *menu, DisplayMenuItem item) {
+  selectSubmenuItem(menu, MainMenuItem::kDisplay, static_cast<int>(item));
+  menu->onEnter(0, 0, 0);
+}
+void openCalibrationMenuItem(MenuController *menu, CalibrationMenuItem item) {
+  selectSubmenuItem(menu, MainMenuItem::kCalibration, static_cast<int>(item));
+  menu->onEnter(0, 0, 0);
+}
+void openTestsMenuItem(MenuController *menu, TestsMenuItem item) {
+  selectSubmenuItem(menu, MainMenuItem::kTests, static_cast<int>(item));
+  menu->onEnter(0, 0, 0);
+}
+
 DroidStore twoDroidStore() {
   DroidStore store;
   store.add("R2-D2", "1111111111111111");
@@ -110,41 +145,19 @@ void test_up_down_noop_while_inactive() {
 void test_down_cycles_through_every_main_menu_item_in_order() {
   MenuController menu;
   openMenu(&menu);
-  TEST_ASSERT_TRUE(MainMenuItem::kSwitchDroid == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kManageDroids ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kCalibrateStick ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kStickDeadzone ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kCalibrateTrigger ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kDisplayConfig ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kBrightness == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kPowerConfig ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kDeviceInfo == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kButtonTest == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kStickTest == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kTriggerTest == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kMotionTest == menu.selectedMainMenuItem());
-  menu.onDown();
-  TEST_ASSERT_TRUE(MainMenuItem::kFactoryReset ==
-                    menu.selectedMainMenuItem());
-  menu.onDown();  // wraps back to the first item
+  const MainMenuItem order[] = {
+      MainMenuItem::kSwitchDroid, MainMenuItem::kManageDroids,
+      MainMenuItem::kDeviceInfo,  MainMenuItem::kPowerConfig,
+      MainMenuItem::kDisplay,     MainMenuItem::kCalibration,
+      MainMenuItem::kTests,       MainMenuItem::kFactoryReset,
+  };
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(MainMenuItem::kCount),
+                        sizeof(order) / sizeof(order[0]));
+  for (MainMenuItem expected : order) {
+    TEST_ASSERT_TRUE(expected == menu.selectedMainMenuItem());
+    menu.onDown();
+  }
+  // Wrapped back to the first item.
   TEST_ASSERT_TRUE(MainMenuItem::kSwitchDroid == menu.selectedMainMenuItem());
 }
 
@@ -201,9 +214,8 @@ void test_enter_factory_reset_confirm_then_back_cancels() {
 void test_factory_reset_confirmed_via_enter() {
   MenuController menu;  // no transport set — exercises the null guard
   menu.setDroidStore(twoDroidStore());
-  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
-  menu.onEnter(0, 0, 0);  // -> confirm screen
-  menu.onEnter(0, 0, 0);  // confirms — should not crash without a transport
+  // Confirming should not crash without a transport.
+  confirmFactoryResetFromMenu(&menu);
 
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
   TEST_ASSERT_TRUE(menu.consumeFactoryResetConfirmed());
@@ -222,9 +234,7 @@ void test_factory_reset_disconnects_the_radio() {
   MenuController menu;
   FakeTransport transport;
   menu.setXbeeTransport(&transport);
-  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
-  menu.onEnter(0, 0, 0);  // -> confirm screen
-  menu.onEnter(0, 0, 0);  // confirms
+  confirmFactoryResetFromMenu(&menu);
 
   TEST_ASSERT_TRUE(transport.leaveCalled);
   TEST_ASSERT_EQUAL_STRING("0000000000000000", transport.lastPanId.c_str());
@@ -233,12 +243,210 @@ void test_factory_reset_disconnects_the_radio() {
   TEST_ASSERT_FALSE(transport.rejoinCalled);
 }
 
+void test_factory_reset_confirm_starts_on_cancel() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(FactoryResetChoice::kCancel ==
+                   menu.selectedFactoryResetChoice());
+}
+
+// A stray Enter on the confirmation screen must not wipe the device.
+void test_factory_reset_enter_on_cancel_does_not_reset() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  menu.setDroidStore(twoDroidStore());
+  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
+  menu.onEnter(0, 0, 0);  // -> confirm screen, Cancel selected
+  menu.onEnter(0, 0, 0);  // Cancel
+
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MainMenuItem::kFactoryReset == menu.selectedMainMenuItem());
+  TEST_ASSERT_FALSE(menu.consumeFactoryResetConfirmed());
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+  TEST_ASSERT_EQUAL_INT(2, menu.droidStore().count());
+  TEST_ASSERT_FALSE(transport.leaveCalled);
+}
+
+void test_factory_reset_up_down_toggle_between_reset_and_cancel() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
+  menu.onEnter(0, 0, 0);
+  menu.onDown();  // wraps from Cancel to Reset
+  TEST_ASSERT_TRUE(FactoryResetChoice::kReset ==
+                   menu.selectedFactoryResetChoice());
+  menu.onDown();
+  TEST_ASSERT_TRUE(FactoryResetChoice::kCancel ==
+                   menu.selectedFactoryResetChoice());
+  menu.onUp();
+  TEST_ASSERT_TRUE(FactoryResetChoice::kReset ==
+                   menu.selectedFactoryResetChoice());
+}
+
+// Choosing Reset, backing out, and reopening starts on Cancel again.
+void test_factory_reset_reopening_starts_on_cancel_again() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
+  menu.onEnter(0, 0, 0);
+  menu.onUp();  // -> Reset
+  menu.onBack();
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(FactoryResetChoice::kCancel ==
+                   menu.selectedFactoryResetChoice());
+  TEST_ASSERT_FALSE(menu.consumeFactoryResetConfirmed());
+}
+
+// ---- submenus ---------------------------------------------------------------
+
+void test_submenus_open_from_the_main_menu() {
+  const MainMenuItem items[] = {MainMenuItem::kDisplay,
+                                MainMenuItem::kCalibration,
+                                MainMenuItem::kTests};
+  const MenuScreen screens[] = {MenuScreen::kDisplayMenu,
+                                MenuScreen::kCalibrationMenu,
+                                MenuScreen::kTestsMenu};
+  for (int i = 0; i < 3; ++i) {
+    MenuController menu;
+    selectMainMenuItem(&menu, items[i]);
+    menu.onEnter(0, 0, 0);
+    TEST_ASSERT_TRUE(screens[i] == menu.currentScreen());
+    // Back returns to the main menu, still on the submenu's item.
+    menu.onBack();
+    TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+    TEST_ASSERT_TRUE(items[i] == menu.selectedMainMenuItem());
+  }
+}
+
+void test_display_submenu_items_in_order() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kDisplay, 0);
+  TEST_ASSERT_TRUE(DisplayMenuItem::kBrightness ==
+                   menu.selectedDisplayMenuItem());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DisplayMenuItem::kConfiguration ==
+                   menu.selectedDisplayMenuItem());
+  menu.onDown();  // wraps
+  TEST_ASSERT_TRUE(DisplayMenuItem::kBrightness ==
+                   menu.selectedDisplayMenuItem());
+  menu.onUp();  // wraps the other way
+  TEST_ASSERT_TRUE(DisplayMenuItem::kConfiguration ==
+                   menu.selectedDisplayMenuItem());
+}
+
+void test_calibration_submenu_items_in_order() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kCalibration, 0);
+  const CalibrationMenuItem order[] = {
+      CalibrationMenuItem::kStickCalibration,
+      CalibrationMenuItem::kStickDeadzone,
+      CalibrationMenuItem::kTriggerCalibration,
+  };
+  for (CalibrationMenuItem expected : order) {
+    TEST_ASSERT_TRUE(expected == menu.selectedCalibrationMenuItem());
+    menu.onDown();
+  }
+  TEST_ASSERT_TRUE(CalibrationMenuItem::kStickCalibration ==
+                   menu.selectedCalibrationMenuItem());
+  menu.onUp();
+  TEST_ASSERT_TRUE(CalibrationMenuItem::kTriggerCalibration ==
+                   menu.selectedCalibrationMenuItem());
+}
+
+void test_tests_submenu_items_in_order() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kTests, 0);
+  const TestsMenuItem order[] = {
+      TestsMenuItem::kButtonTest, TestsMenuItem::kStickTest,
+      TestsMenuItem::kTriggerTest, TestsMenuItem::kMotionTest,
+  };
+  for (TestsMenuItem expected : order) {
+    TEST_ASSERT_TRUE(expected == menu.selectedTestsMenuItem());
+    menu.onDown();
+  }
+  TEST_ASSERT_TRUE(TestsMenuItem::kButtonTest == menu.selectedTestsMenuItem());
+  menu.onUp();
+  TEST_ASSERT_TRUE(TestsMenuItem::kMotionTest == menu.selectedTestsMenuItem());
+}
+
+void test_each_submenu_item_opens_its_screen() {
+  struct Case {
+    MainMenuItem submenu;
+    int index;
+    MenuScreen screen;
+  };
+  const Case cases[] = {
+      {MainMenuItem::kDisplay, 0, MenuScreen::kBrightness},
+      {MainMenuItem::kDisplay, 1, MenuScreen::kDisplayConfig},
+      {MainMenuItem::kCalibration, 0, MenuScreen::kCalibrateStick},
+      {MainMenuItem::kCalibration, 1, MenuScreen::kStickDeadzone},
+      {MainMenuItem::kCalibration, 2, MenuScreen::kCalibrateTrigger},
+      {MainMenuItem::kTests, 0, MenuScreen::kButtonTest},
+      {MainMenuItem::kTests, 1, MenuScreen::kStickTest},
+      {MainMenuItem::kTests, 2, MenuScreen::kTriggerTest},
+      {MainMenuItem::kTests, 3, MenuScreen::kMotionTest},
+  };
+  for (const Case &c : cases) {
+    MenuController menu;
+    selectSubmenuItem(&menu, c.submenu, c.index);
+    menu.onEnter(0, 0, 0);
+    TEST_ASSERT_TRUE(c.screen == menu.currentScreen());
+    // Back lands on the submenu, on the item it was opened from.
+    menu.onBack();
+    TEST_ASSERT_TRUE(parentMenuScreen(c.screen) == menu.currentScreen());
+  }
+}
+
+void test_back_from_a_screen_keeps_the_submenu_selection() {
+  MenuController menu;
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kTriggerCalibration);
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(CalibrationMenuItem::kTriggerCalibration ==
+                   menu.selectedCalibrationMenuItem());
+}
+
+void test_reentering_a_submenu_starts_at_the_top() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kTests, 2);
+  menu.onBack();          // -> main menu, on Tests
+  menu.onEnter(0, 0, 0);  // -> Tests submenu again
+  TEST_ASSERT_TRUE(TestsMenuItem::kButtonTest == menu.selectedTestsMenuItem());
+}
+
+void test_stick_navigates_submenus() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kTests, 0);
+  TEST_ASSERT_TRUE(menu.tick(0, 0, 0, -75));  // Down
+  TEST_ASSERT_TRUE(TestsMenuItem::kStickTest == menu.selectedTestsMenuItem());
+}
+
+void test_parent_menu_screen() {
+  TEST_ASSERT_TRUE(MenuScreen::kInactive ==
+                   parentMenuScreen(MenuScreen::kMainMenu));
+  TEST_ASSERT_TRUE(MenuScreen::kInactive ==
+                   parentMenuScreen(MenuScreen::kInactive));
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kDisplayMenu));
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kDeviceInfo));
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kPowerConfig));
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kFactoryResetConfirm));
+  TEST_ASSERT_TRUE(MenuScreen::kDisplayMenu ==
+                   parentMenuScreen(MenuScreen::kBrightness));
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu ==
+                   parentMenuScreen(MenuScreen::kStickDeadzone));
+  TEST_ASSERT_TRUE(MenuScreen::kTestsMenu ==
+                   parentMenuScreen(MenuScreen::kMotionTest));
+}
+
 // ---- button test ------------------------------------------------------------
 
 void test_enter_button_test_from_main_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   TEST_ASSERT_TRUE(MenuScreen::kButtonTest == menu.currentScreen());
   // Nothing pressed yet since the screen was opened.
   TEST_ASSERT_EQUAL_INT(-1, menu.lastTestedButtonIndex());
@@ -246,8 +454,7 @@ void test_enter_button_test_from_main_menu() {
 
 void test_button_test_press_is_recorded() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
 
   menu.onButtonTestPress(Buttons::kMacro3);
   TEST_ASSERT_EQUAL_INT(static_cast<int>(Buttons::kMacro3),
@@ -267,40 +474,36 @@ void test_button_test_press_is_noop_outside_the_screen() {
 
 void test_button_test_press_ignores_out_of_range_index() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   menu.onButtonTestPress(Buttons::kCount + 5);
   TEST_ASSERT_EQUAL_INT(-1, menu.lastTestedButtonIndex());
 }
 
-void test_button_test_back_returns_to_main_menu() {
+void test_button_test_back_returns_to_tests_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   menu.onButtonTestPress(Buttons::kMacro1);
 
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kTestsMenu == menu.currentScreen());
 }
 
 void test_reentering_button_test_clears_previous_press() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   menu.onButtonTestPress(Buttons::kMacro1);
+  menu.onBack();  // -> kTestsMenu
   menu.onBack();  // -> kMainMenu
-  menu.onBack();  // -> kInactive, so selectMainMenuItem below can reopen
+  menu.onBack();  // -> kInactive, so the helper below can reopen
 
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   TEST_ASSERT_EQUAL_INT(-1, menu.lastTestedButtonIndex());
 }
 
 void test_render_button_test_before_any_press() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Button Test", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("Press any button", screen.line(1));
@@ -310,8 +513,7 @@ void test_render_button_test_before_any_press() {
 void test_render_button_test_shows_pressed_button_name() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kButtonTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kButtonTest);
   menu.onButtonTestPress(Buttons::kRightDown);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Pressed: RightDown", screen.line(1));
@@ -323,8 +525,7 @@ void test_render_button_test_shows_pressed_button_name() {
 
 void test_trigger_calibration_full_flow() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateTrigger);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kTriggerCalibration);
   TEST_ASSERT_TRUE(MenuScreen::kCalibrateTrigger == menu.currentScreen());
   TEST_ASSERT_TRUE(TriggerCalibrationFlow::Step::kAwaitingRelease ==
                     menu.triggerCalibrationStep());
@@ -334,7 +535,7 @@ void test_trigger_calibration_full_flow() {
                     menu.triggerCalibrationStep());
 
   menu.onEnter(4000, 0, 0);  // capture full pull -> done
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
 
   int min = -1, max = -1;
   TEST_ASSERT_TRUE(menu.consumeNewTriggerCalibration(&min, &max));
@@ -345,15 +546,13 @@ void test_trigger_calibration_full_flow() {
 
 void test_back_during_trigger_calibration_cancels_and_resets() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateTrigger);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kTriggerCalibration);
   menu.onEnter(50, 0, 0);  // partway through
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
 
   // Re-entering starts a fresh flow, not resuming the cancelled one.
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateTrigger);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kTriggerCalibration);
   TEST_ASSERT_TRUE(TriggerCalibrationFlow::Step::kAwaitingRelease ==
                     menu.triggerCalibrationStep());
 }
@@ -362,8 +561,7 @@ void test_back_during_trigger_calibration_cancels_and_resets() {
 
 void test_stick_calibration_full_flow() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   TEST_ASSERT_TRUE(MenuScreen::kCalibrateStick == menu.currentScreen());
 
   menu.onEnter(0, 2000, 2100);  // confirm center
@@ -374,7 +572,7 @@ void test_stick_calibration_full_flow() {
   menu.tick(2500, 1800, 0, 0);
   menu.onEnter(0, 9999, 9999);  // confirm done (values here are ignored)
 
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
 
   int centerX, centerY, minX, maxX, minY, maxY;
   TEST_ASSERT_TRUE(menu.consumeNewStickCalibration(&centerX, &centerY, &minX,
@@ -392,7 +590,8 @@ void test_stick_calibration_full_flow() {
 
 void test_tick_is_noop_outside_rolling_stick_calibration() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
+  selectSubmenuItem(&menu, MainMenuItem::kCalibration,
+                    static_cast<int>(CalibrationMenuItem::kStickCalibration));
   // Menu is open but not even in the stick screen yet -- must not crash
   // or affect anything.
   menu.tick(1234, 5678, 0, 0);
@@ -476,8 +675,7 @@ void test_stick_rearms_only_when_both_axes_return_to_center() {
   TEST_ASSERT_TRUE(MainMenuItem::kManageDroids == menu.selectedMainMenuItem());
   menu.tick(0, 0, 0, 0);  // both centered: rearms
   menu.tick(0, 0, 0, -75);
-  TEST_ASSERT_TRUE(MainMenuItem::kCalibrateStick ==
-                   menu.selectedMainMenuItem());
+  TEST_ASSERT_TRUE(MainMenuItem::kDeviceInfo == menu.selectedMainMenuItem());
 }
 
 void test_stick_must_return_to_center_before_firing_again() {
@@ -489,7 +687,7 @@ void test_stick_must_return_to_center_before_firing_again() {
 
   menu.tick(0, 0, 0, 0);    // back near center -- rearms
   menu.tick(0, 0, 0, 75);   // fires once more, one step further up from last
-  TEST_ASSERT_TRUE(MainMenuItem::kMotionTest == menu.selectedMainMenuItem());
+  TEST_ASSERT_TRUE(MainMenuItem::kTests == menu.selectedMainMenuItem());
 }
 
 // Regression: the rolling step's progress only appears if the screen is
@@ -498,8 +696,7 @@ void test_stick_must_return_to_center_before_firing_again() {
 // hardware the screen sat on its entry text even after enough range.
 void test_tick_reports_change_when_stick_calibration_progress_changes() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   menu.onEnter(0, 2000, 2100);  // confirm center -> rolling
 
   TEST_ASSERT_FALSE(menu.tick(2100, 2150, 0, 0));  // within range of center
@@ -513,8 +710,7 @@ void test_tick_reports_change_when_stick_calibration_progress_changes() {
 
 void test_stick_nav_is_disabled_during_stick_calibration() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);  // -> kCalibrateStick
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);  // -> kCalibrateStick
   menu.tick(0, 0, 0, 75);    // would fire onUp() anywhere else
   TEST_ASSERT_TRUE(MenuScreen::kCalibrateStick == menu.currentScreen());
   TEST_ASSERT_TRUE(StickCalibrationFlow::Step::kAwaitingCenter ==
@@ -523,15 +719,13 @@ void test_stick_nav_is_disabled_during_stick_calibration() {
 
 void test_back_during_stick_calibration_cancels_and_resets() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);         // -> kCalibrateStick
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   menu.onEnter(0, 2000, 2100);  // confirm center, now rolling
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
 
   // Re-entering starts a fresh flow, not resuming the cancelled one.
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   TEST_ASSERT_TRUE(StickCalibrationFlow::Step::kAwaitingCenter ==
                     menu.stickCalibrationStep());
 }
@@ -780,8 +974,7 @@ void test_display_config_cursor_starts_on_current_layout() {
   MenuController menu;
   StatusLayout layout = StatusLayout::kSideGauges;
   menu.setStatusLayout(&layout);
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   TEST_ASSERT_TRUE(MenuScreen::kDisplayConfig == menu.currentScreen());
   TEST_ASSERT_TRUE(StatusLayout::kSideGauges == menu.selectedDisplayLayout());
 }
@@ -790,8 +983,7 @@ void test_display_config_enter_applies_selected_layout() {
   MenuController menu;
   StatusLayout layout = StatusLayout::kStatusBars;
   menu.setStatusLayout(&layout);
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
 
   menu.onDown();
   TEST_ASSERT_TRUE(StatusLayout::kStatusBars == layout);  // not until Enter
@@ -806,8 +998,7 @@ void test_display_config_enter_on_current_layout_is_not_a_change() {
   MenuController menu;
   StatusLayout layout = StatusLayout::kLogo;
   menu.setStatusLayout(&layout);
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_FALSE(menu.consumeStatusLayoutChanged());
 }
@@ -816,8 +1007,7 @@ void test_display_config_up_down_wraps_over_layouts() {
   MenuController menu;
   StatusLayout layout = StatusLayout::kStatusBars;
   menu.setStatusLayout(&layout);
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
 
   menu.onUp();  // wraps to the last layout
   TEST_ASSERT_TRUE(StatusLayout::kLogo == menu.selectedDisplayLayout());
@@ -827,20 +1017,18 @@ void test_display_config_up_down_wraps_over_layouts() {
 
 void test_display_config_enter_without_layout_is_noop() {
   MenuController menu;  // no setStatusLayout() call
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   TEST_ASSERT_TRUE(StatusLayout::kStatusBars == menu.selectedDisplayLayout());
   menu.onDown();
   menu.onEnter(0, 0, 0);  // should not crash
   TEST_ASSERT_FALSE(menu.consumeStatusLayoutChanged());
 }
 
-void test_display_config_back_returns_to_main_menu() {
+void test_display_config_back_returns_to_display_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kDisplayMenu == menu.currentScreen());
 }
 
 // ---- power config ----------------------------------------------------------
@@ -941,8 +1129,7 @@ void test_brightness_up_down_wraps_over_rows() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   TEST_ASSERT_TRUE(MenuScreen::kBrightness == menu.currentScreen());
   TEST_ASSERT_TRUE(BrightnessRow::kScreen == menu.selectedBrightnessRow());
 
@@ -958,8 +1145,7 @@ void test_brightness_enter_cycles_screen_row() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness, row 0 (screen)
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness, row 0 (screen)
 
   TEST_ASSERT_EQUAL(80, config.screenBrightnessPercent);
   menu.onEnter(0, 0, 0);
@@ -977,8 +1163,7 @@ void test_brightness_enter_cycles_led_row() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onDown();          // row 1: LED
 
   TEST_ASSERT_EQUAL(10, config.ledBrightnessPercent);
@@ -992,8 +1177,7 @@ void test_brightness_right_and_left_step_screen_row_by_ten() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness, row 0 (screen)
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness, row 0 (screen)
 
   menu.onRight();
   TEST_ASSERT_EQUAL(90, config.screenBrightnessPercent);
@@ -1009,8 +1193,7 @@ void test_brightness_right_and_left_step_led_row_by_ten() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onDown();          // row 1: LED
 
   menu.onRight();
@@ -1028,8 +1211,7 @@ void test_brightness_left_right_stop_at_ends_without_a_change() {
   config.screenBrightnessPercent = 100;
   config.ledBrightnessPercent = 10;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness, row 0 (screen)
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness, row 0 (screen)
 
   menu.onRight();  // already at 100%: no wrap, no save
   TEST_ASSERT_EQUAL(100, config.screenBrightnessPercent);
@@ -1062,8 +1244,7 @@ void test_left_right_do_nothing_outside_brightness() {
 
 void test_brightness_left_right_without_config_is_noop() {
   MenuController menu;  // no setPowerConfig() call
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onRight();         // should not crash
   menu.onLeft();
   TEST_ASSERT_FALSE(menu.consumePowerConfigChanged());
@@ -1073,8 +1254,7 @@ void test_stick_push_right_and_left_step_brightness() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness, row 0 (screen)
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness, row 0 (screen)
 
   // Negative X is physically right.
   TEST_ASSERT_TRUE(menu.tick(0, 0, -75, 0));
@@ -1091,8 +1271,7 @@ void test_brightness_reentering_starts_at_first_row() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onDown();          // row 1: LED
   menu.onBack();
   menu.onEnter(0, 0, 0);  // back into kBrightness
@@ -1101,26 +1280,23 @@ void test_brightness_reentering_starts_at_first_row() {
 
 void test_brightness_enter_without_config_is_noop() {
   MenuController menu;  // no setPowerConfig() call
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onEnter(0, 0, 0);  // should not crash
   TEST_ASSERT_FALSE(menu.consumePowerConfigChanged());
 }
 
-void test_brightness_back_returns_to_main_menu() {
+void test_brightness_back_returns_to_display_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kDisplayMenu == menu.currentScreen());
 }
 
 // ---- stick deadzone ---------------------------------------------------------
 
 void test_enter_stick_deadzone_from_main_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   TEST_ASSERT_TRUE(MenuScreen::kStickDeadzone == menu.currentScreen());
 }
 
@@ -1131,8 +1307,7 @@ void test_stick_deadzone_defaults_to_three_percent() {
 
 void test_stick_deadzone_up_increases_and_wraps() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   TEST_ASSERT_EQUAL_INT(3, menu.stickDeadzonePercent());
   menu.onUp();
   TEST_ASSERT_EQUAL_INT(5, menu.stickDeadzonePercent());
@@ -1148,8 +1323,7 @@ void test_stick_deadzone_up_increases_and_wraps() {
 
 void test_stick_deadzone_down_decreases_and_wraps() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   menu.onDown();
   TEST_ASSERT_EQUAL_INT(0, menu.stickDeadzonePercent());
   menu.onDown();
@@ -1158,8 +1332,7 @@ void test_stick_deadzone_down_decreases_and_wraps() {
 
 void test_stick_deadzone_changed_is_edge_triggered() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   TEST_ASSERT_FALSE(menu.consumeStickDeadzoneChanged());  // nothing yet
 
   menu.onUp();
@@ -1167,20 +1340,18 @@ void test_stick_deadzone_changed_is_edge_triggered() {
   TEST_ASSERT_FALSE(menu.consumeStickDeadzoneChanged());  // consumed once
 }
 
-void test_stick_deadzone_back_returns_to_main_menu() {
+void test_stick_deadzone_back_returns_to_calibration_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   menu.onUp();
   menu.onBack();
-  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrationMenu == menu.currentScreen());
 }
 
 void test_render_stick_deadzone_shows_current_value() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kStickDeadzone);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickDeadzone);
   menu.onUp();  // 3 -> 5
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Stick Deadzone", screen.line(0));
@@ -1231,26 +1402,42 @@ void test_main_menu_item_labels() {
                            mainMenuItemLabel(MainMenuItem::kSwitchDroid));
   TEST_ASSERT_EQUAL_STRING("Manage Droids",
                            mainMenuItemLabel(MainMenuItem::kManageDroids));
-  TEST_ASSERT_EQUAL_STRING("Calibrate Stick",
-                           mainMenuItemLabel(MainMenuItem::kCalibrateStick));
-  TEST_ASSERT_EQUAL_STRING("Stick Deadzone",
-                           mainMenuItemLabel(MainMenuItem::kStickDeadzone));
-  TEST_ASSERT_EQUAL_STRING("Calibrate Trigger",
-                           mainMenuItemLabel(MainMenuItem::kCalibrateTrigger));
-  TEST_ASSERT_EQUAL_STRING("Display Config",
-                           mainMenuItemLabel(MainMenuItem::kDisplayConfig));
-  TEST_ASSERT_EQUAL_STRING("Brightness",
-                           mainMenuItemLabel(MainMenuItem::kBrightness));
-  TEST_ASSERT_EQUAL_STRING("Power Management",
-                           mainMenuItemLabel(MainMenuItem::kPowerConfig));
   TEST_ASSERT_EQUAL_STRING("Device Info",
                            mainMenuItemLabel(MainMenuItem::kDeviceInfo));
-  TEST_ASSERT_EQUAL_STRING("Button Test",
-                           mainMenuItemLabel(MainMenuItem::kButtonTest));
+  TEST_ASSERT_EQUAL_STRING("Power Management",
+                           mainMenuItemLabel(MainMenuItem::kPowerConfig));
+  TEST_ASSERT_EQUAL_STRING("Display", mainMenuItemLabel(MainMenuItem::kDisplay));
+  TEST_ASSERT_EQUAL_STRING("Calibration",
+                           mainMenuItemLabel(MainMenuItem::kCalibration));
+  TEST_ASSERT_EQUAL_STRING("Tests", mainMenuItemLabel(MainMenuItem::kTests));
   TEST_ASSERT_EQUAL_STRING("Factory Reset",
                            mainMenuItemLabel(MainMenuItem::kFactoryReset));
   TEST_ASSERT_EQUAL_STRING("Unknown",
                            mainMenuItemLabel(MainMenuItem::kCount));
+}
+
+void test_submenu_item_labels() {
+  TEST_ASSERT_EQUAL_STRING("Brightness",
+                           displayMenuItemLabel(DisplayMenuItem::kBrightness));
+  TEST_ASSERT_EQUAL_STRING(
+      "Configuration", displayMenuItemLabel(DisplayMenuItem::kConfiguration));
+  TEST_ASSERT_EQUAL_STRING(
+      "Stick Calibration",
+      calibrationMenuItemLabel(CalibrationMenuItem::kStickCalibration));
+  TEST_ASSERT_EQUAL_STRING(
+      "Stick Deadzone",
+      calibrationMenuItemLabel(CalibrationMenuItem::kStickDeadzone));
+  TEST_ASSERT_EQUAL_STRING(
+      "Trigger Calibration",
+      calibrationMenuItemLabel(CalibrationMenuItem::kTriggerCalibration));
+  TEST_ASSERT_EQUAL_STRING("Button Test",
+                           testsMenuItemLabel(TestsMenuItem::kButtonTest));
+  TEST_ASSERT_EQUAL_STRING("Unknown",
+                           displayMenuItemLabel(DisplayMenuItem::kCount));
+  TEST_ASSERT_EQUAL_STRING(
+      "Unknown", calibrationMenuItemLabel(CalibrationMenuItem::kCount));
+  TEST_ASSERT_EQUAL_STRING("Unknown",
+                           testsMenuItemLabel(TestsMenuItem::kCount));
 }
 
 // ---- rendering ----------------------------------------------------------------
@@ -1304,8 +1491,7 @@ void test_render_main_menu_still_shows_first_item_when_scrolled_to_top() {
 void test_render_trigger_calibration_step_text() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateTrigger);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kTriggerCalibration);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Release trigger,", screen.line(1));
 
@@ -1317,8 +1503,7 @@ void test_render_trigger_calibration_step_text() {
 void test_render_stick_calibration_awaiting_center_step_text() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Center stick,", screen.line(1));
 }
@@ -1326,8 +1511,7 @@ void test_render_stick_calibration_awaiting_center_step_text() {
 void test_render_stick_calibration_rolling_step_text() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   menu.onEnter(0, 2000, 2100);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Rotate stick all the", screen.line(1));
@@ -1340,8 +1524,7 @@ void test_render_stick_calibration_rolling_step_text() {
 void test_render_stick_calibration_rolling_step_shows_partial_progress() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   menu.onEnter(0, 2000, 2100);
   menu.tick(1500, 2600, 0, 0);  // X-min and Y-max
   renderMenuScreen(menu, &screen);
@@ -1351,8 +1534,7 @@ void test_render_stick_calibration_rolling_step_shows_partial_progress() {
 void test_render_stick_calibration_rolling_step_shows_done_once_enough_range() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kCalibrateStick);
-  menu.onEnter(0, 0, 0);
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
   menu.onEnter(0, 2000, 2100);
   menu.tick(1500, 2600, 0, 0);
   menu.tick(2500, 1700, 0, 0);
@@ -1395,7 +1577,45 @@ void test_render_factory_reset_confirm() {
   selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
   menu.onEnter(0, 0, 0);
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("Factory Reset?", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("Factory Reset", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("This will factory", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("reset this device.", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("Are you sure you", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("want to do this?", screen.line(4));
+  // Opens on Cancel.
+  TEST_ASSERT_EQUAL_STRING("  Reset", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("> Cancel", screen.line(7));
+
+  menu.onUp();  // -> Reset
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Reset", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("  Cancel", screen.line(7));
+}
+
+void test_render_submenus() {
+  MenuController menu;
+  ScreenBuffer screen;
+  selectSubmenuItem(&menu, MainMenuItem::kDisplay, 1);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("== Display ==", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("  Brightness", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Configuration", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(3));
+
+  MenuController calibration;
+  selectSubmenuItem(&calibration, MainMenuItem::kCalibration, 0);
+  renderMenuScreen(calibration, &screen);
+  TEST_ASSERT_EQUAL_STRING("== Calibration ==", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("> Stick Calibration", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  Stick Deadzone", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Trigger Calibration", screen.line(3));
+
+  MenuController tests;
+  selectSubmenuItem(&tests, MainMenuItem::kTests, 3);
+  renderMenuScreen(tests, &screen);
+  TEST_ASSERT_EQUAL_STRING("== Tests ==", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("  Button Test", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Motion Test", screen.line(4));
 }
 
 void test_render_display_config_shows_layouts_selection_and_current() {
@@ -1403,8 +1623,7 @@ void test_render_display_config_shows_layouts_selection_and_current() {
   StatusLayout layout = StatusLayout::kStatusBars;
   menu.setStatusLayout(&layout);
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   menu.onDown();
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Display Config", screen.line(0));
@@ -1418,8 +1637,7 @@ void test_render_display_config_shows_layouts_selection_and_current() {
 void test_render_display_config_without_layout_marks_none_current() {
   MenuController menu;  // no setStatusLayout() call
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kDisplayConfig);
-  menu.onEnter(0, 0, 0);  // -> kDisplayConfig
+  openDisplayMenuItem(&menu, DisplayMenuItem::kConfiguration);  // -> kDisplayConfig
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("> Status bars", screen.line(1));
 }
@@ -1472,8 +1690,7 @@ void test_render_brightness_shows_rows_and_selection() {
   config.ledBrightnessPercent = 100;
   menu.setPowerConfig(&config);
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   menu.onDown();          // select the LED row
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Brightness", screen.line(0));
@@ -1486,8 +1703,7 @@ void test_render_brightness_shows_rows_and_selection() {
 void test_render_brightness_without_config_shows_defaults() {
   MenuController menu;  // no setPowerConfig() call
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("> Screen: 80%", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("  LED: 10%", screen.line(2));
@@ -1500,8 +1716,7 @@ void test_render_brightness_shows_sanitized_levels() {
   config.ledBrightnessPercent = 34;
   menu.setPowerConfig(&config);
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kBrightness);
-  menu.onEnter(0, 0, 0);  // -> kBrightness
+  openDisplayMenuItem(&menu, DisplayMenuItem::kBrightness);  // -> kBrightness
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("> Screen: 100%", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("  LED: 30%", screen.line(2));
@@ -1627,11 +1842,11 @@ ImuSample sampleWithYawRate(float zDps) {
 
 void test_input_test_labels() {
   TEST_ASSERT_EQUAL_STRING("Stick Test",
-                           mainMenuItemLabel(MainMenuItem::kStickTest));
+                           testsMenuItemLabel(TestsMenuItem::kStickTest));
   TEST_ASSERT_EQUAL_STRING("Trigger Test",
-                           mainMenuItemLabel(MainMenuItem::kTriggerTest));
+                           testsMenuItemLabel(TestsMenuItem::kTriggerTest));
   TEST_ASSERT_EQUAL_STRING("Motion Test",
-                           mainMenuItemLabel(MainMenuItem::kMotionTest));
+                           testsMenuItemLabel(TestsMenuItem::kMotionTest));
 }
 
 void test_only_the_input_test_screens_are_live() {
@@ -1644,22 +1859,21 @@ void test_only_the_input_test_screens_are_live() {
 }
 
 void test_input_test_screens_open_and_back_out() {
-  const MainMenuItem items[] = {MainMenuItem::kStickTest,
-                                MainMenuItem::kTriggerTest,
-                                MainMenuItem::kMotionTest};
+  const TestsMenuItem items[] = {TestsMenuItem::kStickTest,
+                                 TestsMenuItem::kTriggerTest,
+                                 TestsMenuItem::kMotionTest};
   const MenuScreen screens[] = {MenuScreen::kStickTest,
                                 MenuScreen::kTriggerTest,
                                 MenuScreen::kMotionTest};
   for (int i = 0; i < 3; ++i) {
     MenuController menu;
-    selectMainMenuItem(&menu, items[i]);
-    menu.onEnter(0, 0, 0);
+    openTestsMenuItem(&menu, items[i]);
     TEST_ASSERT_TRUE(screens[i] == menu.currentScreen());
     menu.onEnter(0, 0, 0);  // Enter doesn't leave
     TEST_ASSERT_TRUE(screens[i] == menu.currentScreen());
-    menu.onBack();
-    TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
-    TEST_ASSERT_TRUE(items[i] == menu.selectedMainMenuItem());
+    menu.onBack();  // back to the Tests submenu, on the same item
+    TEST_ASSERT_TRUE(MenuScreen::kTestsMenu == menu.currentScreen());
+    TEST_ASSERT_TRUE(items[i] == menu.selectedTestsMenuItem());
   }
 }
 
@@ -1674,8 +1888,7 @@ void test_tick_records_stick_reading() {
 
 void test_stick_does_not_navigate_on_stick_test() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kStickTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kStickTest);
   TEST_ASSERT_FALSE(menu.tick(0, 0, 0, 90));
   TEST_ASSERT_FALSE(menu.tick(0, 0, 90, 0));
   TEST_ASSERT_TRUE(MenuScreen::kStickTest == menu.currentScreen());
@@ -1693,16 +1906,14 @@ void test_imu_samples_tracked_only_on_motion_test() {
   MenuController menu;
   menu.onImuSample(sampleWithYawRate(0.0f), 0);
   TEST_ASSERT_FALSE(menu.motionTest().hasSample());
-  selectMainMenuItem(&menu, MainMenuItem::kMotionTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kMotionTest);
   menu.onImuSample(sampleWithYawRate(90.0f), 1000);
   TEST_ASSERT_TRUE(menu.motionTest().hasSample());
 }
 
 void test_entering_and_enter_on_motion_test_reset_it() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kMotionTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kMotionTest);
   menu.onImuSample(sampleWithYawRate(90.0f), 0);
   menu.onImuSample(sampleWithYawRate(90.0f), 100);
   TEST_ASSERT_TRUE(menu.motionTest().yawDeg() > 8.0f);
@@ -1721,8 +1932,7 @@ void test_entering_and_enter_on_motion_test_reset_it() {
 void test_render_input_test_screens_from_menu() {
   MenuController menu;
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kStickTest);
-  menu.onEnter(0, 0, 0);
+  openTestsMenuItem(&menu, TestsMenuItem::kStickTest);
   menu.tick(1234, 2048, -45, 12);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Stick Test", screen.line(0));
@@ -2019,9 +2229,7 @@ void test_factory_reset_turns_encryption_off() {
   FakeTransport transport;
   menu.setXbeeTransport(&transport);
   transport.lastEncrypted = true;
-  selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
-  menu.onEnter(0, 0, 0);
-  menu.onEnter(0, 0, 0);
+  confirmFactoryResetFromMenu(&menu);
   TEST_ASSERT_TRUE(transport.encryptionCalled);
   TEST_ASSERT_FALSE(transport.lastEncrypted);
 }
@@ -2109,11 +2317,24 @@ int main(int argc, char **argv) {
   RUN_TEST(test_enter_factory_reset_confirm_then_back_cancels);
   RUN_TEST(test_factory_reset_confirmed_via_enter);
   RUN_TEST(test_factory_reset_disconnects_the_radio);
+  RUN_TEST(test_factory_reset_confirm_starts_on_cancel);
+  RUN_TEST(test_factory_reset_enter_on_cancel_does_not_reset);
+  RUN_TEST(test_factory_reset_up_down_toggle_between_reset_and_cancel);
+  RUN_TEST(test_factory_reset_reopening_starts_on_cancel_again);
+  RUN_TEST(test_submenus_open_from_the_main_menu);
+  RUN_TEST(test_display_submenu_items_in_order);
+  RUN_TEST(test_calibration_submenu_items_in_order);
+  RUN_TEST(test_tests_submenu_items_in_order);
+  RUN_TEST(test_each_submenu_item_opens_its_screen);
+  RUN_TEST(test_back_from_a_screen_keeps_the_submenu_selection);
+  RUN_TEST(test_reentering_a_submenu_starts_at_the_top);
+  RUN_TEST(test_stick_navigates_submenus);
+  RUN_TEST(test_parent_menu_screen);
   RUN_TEST(test_enter_button_test_from_main_menu);
   RUN_TEST(test_button_test_press_is_recorded);
   RUN_TEST(test_button_test_press_is_noop_outside_the_screen);
   RUN_TEST(test_button_test_press_ignores_out_of_range_index);
-  RUN_TEST(test_button_test_back_returns_to_main_menu);
+  RUN_TEST(test_button_test_back_returns_to_tests_menu);
   RUN_TEST(test_reentering_button_test_clears_previous_press);
   RUN_TEST(test_render_button_test_before_any_press);
   RUN_TEST(test_render_button_test_shows_pressed_button_name);
@@ -2150,7 +2371,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_display_config_enter_on_current_layout_is_not_a_change);
   RUN_TEST(test_display_config_up_down_wraps_over_layouts);
   RUN_TEST(test_display_config_enter_without_layout_is_noop);
-  RUN_TEST(test_display_config_back_returns_to_main_menu);
+  RUN_TEST(test_display_config_back_returns_to_display_menu);
   RUN_TEST(test_power_config_up_down_wraps_over_rows);
   RUN_TEST(test_power_config_enter_cycles_off_timeout_row);
   RUN_TEST(test_power_config_cascade_rows_cycle_through_never);
@@ -2168,19 +2389,20 @@ int main(int argc, char **argv) {
   RUN_TEST(test_stick_push_right_and_left_step_brightness);
   RUN_TEST(test_brightness_reentering_starts_at_first_row);
   RUN_TEST(test_brightness_enter_without_config_is_noop);
-  RUN_TEST(test_brightness_back_returns_to_main_menu);
+  RUN_TEST(test_brightness_back_returns_to_display_menu);
   RUN_TEST(test_enter_stick_deadzone_from_main_menu);
   RUN_TEST(test_stick_deadzone_defaults_to_three_percent);
   RUN_TEST(test_stick_deadzone_up_increases_and_wraps);
   RUN_TEST(test_stick_deadzone_down_decreases_and_wraps);
   RUN_TEST(test_stick_deadzone_changed_is_edge_triggered);
-  RUN_TEST(test_stick_deadzone_back_returns_to_main_menu);
+  RUN_TEST(test_stick_deadzone_back_returns_to_calibration_menu);
   RUN_TEST(test_render_stick_deadzone_shows_current_value);
   RUN_TEST(test_current_droid_name_defaults_to_none);
   RUN_TEST(test_current_droid_name_set_on_successful_switch);
   RUN_TEST(test_current_droid_name_unchanged_on_failed_switch);
   RUN_TEST(test_set_current_droid_name_seeds_it_directly);
   RUN_TEST(test_main_menu_item_labels);
+  RUN_TEST(test_submenu_item_labels);
   RUN_TEST(test_render_inactive_leaves_screen_blank);
   RUN_TEST(test_render_main_menu_marks_selected_item);
   RUN_TEST(test_render_main_menu_scrolls_so_last_item_is_visible);
@@ -2193,6 +2415,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_render_device_info);
   RUN_TEST(test_device_serial_low_defaults_then_reflects_what_was_set);
   RUN_TEST(test_render_factory_reset_confirm);
+  RUN_TEST(test_render_submenus);
   RUN_TEST(test_render_display_config_shows_layouts_selection_and_current);
   RUN_TEST(test_render_display_config_without_layout_marks_none_current);
   RUN_TEST(test_has_current_droid_false_until_a_name_is_set);
