@@ -1978,15 +1978,16 @@ void addDroidUpToEncryption(MenuController *menu) {
   menu->onEnter(0, 0, 0);  // -> encryption choice
 }
 
-// Types hex digits into the current link key entry (which starts on '0'
-// after each commit), then finishes it.
-void typeKey(MenuController *menu, const char *digits) {
-  for (const char *c = digits; *c; ++c) {
-    const int steps = (*c >= 'A') ? (*c - 'A' + 10) : (*c - '0');
+// Types text into the current link key entry (which starts on space after
+// each commit, like a droid name), then finishes it.
+void typeKey(MenuController *menu, const char *text) {
+  const char *charset = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  for (const char *c = text; *c; ++c) {
+    const int steps = static_cast<int>(std::strchr(charset, *c) - charset);
     for (int i = 0; i < steps; ++i) menu->onDown();
     menu->onEnter(0, 0, 0);
   }
-  menu->onUp();  // '0' -> wraps to DONE
+  menu->onUp();  // space -> wraps to DONE
   menu->onEnter(0, 0, 0);
 }
 
@@ -2008,11 +2009,12 @@ void test_add_droid_with_encryption_saves_key() {
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
                    menu.currentScreen());
   TEST_ASSERT_FALSE(menu.editingLinkKey());
-  typeKey(&menu, "C0FFEE");
+  typeKey(&menu, "R2D2");
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(1, menu.droidStore().count());
   TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
-  TEST_ASSERT_EQUAL_STRING("C0FFEE", menu.droidStore().at(0).linkKey);
+  // Typed as text, stored as one hex byte per character.
+  TEST_ASSERT_EQUAL_STRING("52324432", menu.droidStore().at(0).linkKey);
   TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
 }
 
@@ -2033,7 +2035,7 @@ void test_add_key_entry_back_cancels_the_add() {
   addDroidUpToEncryption(&menu);
   menu.onDown();
   menu.onEnter(0, 0, 0);  // -> key entry
-  menu.onDown();          // '0' -> '1'
+  menu.onDown();          // space -> 'A'
   menu.onEnter(0, 0, 0);
   menu.onBack();
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
@@ -2041,7 +2043,7 @@ void test_add_key_entry_back_cancels_the_add() {
   TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
 }
 
-void test_empty_or_all_zero_key_restarts_entry() {
+void test_empty_or_blank_key_restarts_entry() {
   MenuController menu;
   addDroidUpToEncryption(&menu);
   menu.onDown();
@@ -2050,21 +2052,52 @@ void test_empty_or_all_zero_key_restarts_entry() {
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
                    menu.currentScreen());
   TEST_ASSERT_FALSE(menu.linkKeyEntry().done());
-  typeKey(&menu, "00");   // the public well-known key
+  typeKey(&menu, "  ");   // only spaces: empty once trimmed
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
                    menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(0, menu.linkKeyEntry().length());
   TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
 }
 
-void test_key_entry_takes_32_digits() {
+// Digits are typed as characters, so "00" is a real key (hex 3030), not
+// the all-zero public key.
+void test_digit_text_key_is_accepted() {
   MenuController menu;
   addDroidUpToEncryption(&menu);
   menu.onDown();
   menu.onEnter(0, 0, 0);
-  typeKey(&menu, "11111111111111111111111111111111");
+  typeKey(&menu, "00");
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
-  TEST_ASSERT_EQUAL_STRING("11111111111111111111111111111111",
+  TEST_ASSERT_EQUAL_STRING("3030", menu.droidStore().at(0).linkKey);
+}
+
+void test_trailing_spaces_are_dropped_from_a_typed_key() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  typeKey(&menu, "R2 ");
+  TEST_ASSERT_EQUAL_STRING("5232", menu.droidStore().at(0).linkKey);
+}
+
+// 16 characters fill the 128-bit key; the entry takes no more.
+void test_key_entry_takes_16_characters() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  for (int i = 0; i < 16; ++i) {
+    menu.onDown();  // space -> 'A'
+    menu.onEnter(0, 0, 0);
+  }
+  menu.onDown();          // a 17th 'A'...
+  menu.onEnter(0, 0, 0);  // ...is refused: the entry is full
+  TEST_ASSERT_EQUAL_INT(16, menu.linkKeyEntry().length());
+  menu.onUp();  // 'A' -> space
+  menu.onUp();  // -> DONE
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("41414141414141414141414141414141",
                            menu.droidStore().at(0).linkKey);
 }
 
@@ -2102,7 +2135,7 @@ void test_turning_encryption_on_without_a_key_asks_for_one() {
   typeKey(&menu, "AB");
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
   TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
-  TEST_ASSERT_EQUAL_STRING("AB", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_EQUAL_STRING("4142", menu.droidStore().at(0).linkKey);
   TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
 }
 
@@ -2132,7 +2165,7 @@ void test_set_link_key_row_replaces_key_and_enables() {
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_TRUE(menu.editingLinkKey());
   typeKey(&menu, "12");
-  TEST_ASSERT_EQUAL_STRING("12", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_EQUAL_STRING("3132", menu.droidStore().at(0).linkKey);
   TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
 }
 
@@ -2252,35 +2285,36 @@ void test_render_encryption_choice() {
   TEST_ASSERT_EQUAL_STRING("> On", screen.line(2));
 }
 
-void test_render_link_key_entry_splits_long_keys() {
+void test_render_link_key_entry() {
   MenuController menu;
   ScreenBuffer screen;
   addDroidUpToEncryption(&menu);
   menu.onDown();
   menu.onEnter(0, 0, 0);
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("Add Droid: Key (hex)", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("Add Droid: Link Key", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("Next: [0]", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("0/32 digits", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("Next: [ ]", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("0/16 chars", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Longer is stronger", screen.line(4));
 
-  for (int i = 0; i < 18; ++i) {
-    menu.onDown();          // '0' -> '1'
-    menu.onEnter(0, 0, 0);
-  }
+  // Type "R2", then move to DONE.
+  for (int i = 0; i < 18; ++i) menu.onDown();  // space -> 'R'
+  menu.onEnter(0, 0, 0);
+  for (int i = 0; i < 29; ++i) menu.onDown();  // space -> '2'
+  menu.onEnter(0, 0, 0);
   menu.onUp();  // -> DONE
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("1111111111111111", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("11", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("Next: [DONE]", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("18/32 digits", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("R2", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Next: [DONE]", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("2/16 chars", screen.line(3));
 }
 
 void test_render_droid_options() {
   MenuController menu;
   ScreenBuffer screen;
   DroidStore store;
-  store.add("R2-D2", "4133", true, "AB");
+  store.add("R2-D2", "4133", true, "52324432");  // typed as "R2D2"
   store.add("BB-8", "2222");
   menu.setDroidStore(store);
   openFirstDroidOptions(&menu);
@@ -2289,7 +2323,10 @@ void test_render_droid_options() {
   TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("  Set link key", screen.line(2));
   TEST_ASSERT_EQUAL_STRING("  Delete", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("Key: set", screen.line(5));
+  // Readable, plus the hex to set the same key on the droid in XCTU.
+  TEST_ASSERT_EQUAL_STRING("Key: R2D2", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Hex: 52324432", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(7));
 
   menu.onBack();
   menu.onDown();          // BB-8
@@ -2299,10 +2336,39 @@ void test_render_droid_options() {
   TEST_ASSERT_EQUAL_STRING("  Encryption: Off", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(2));
   TEST_ASSERT_EQUAL_STRING("Key: not set", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(6));
 
   menu.onEnter(0, 0, 0);  // editing title
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("Set Link Key (hex)", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("Set Link Key", screen.line(0));
+}
+
+// A 16-character key's 32 hex digits take two lines.
+void test_render_droid_options_full_length_key() {
+  MenuController menu;
+  ScreenBuffer screen;
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "4142434445464748494A4B4C4D4E4F50");
+  menu.setDroidStore(store);
+  openFirstDroidOptions(&menu);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Key: ABCDEFGHIJKLMNOP", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Hex: 4142434445464748", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("     494A4B4C4D4E4F50", screen.line(7));
+}
+
+// A key saved as raw hex before text entry, which doesn't read as text,
+// still shows (as hex) and keeps working.
+void test_render_droid_options_legacy_hex_key() {
+  MenuController menu;
+  ScreenBuffer screen;
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "C0FFEE");
+  menu.setDroidStore(store);
+  openFirstDroidOptions(&menu);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Key: (hex only)", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Hex: C0FFEE", screen.line(6));
 }
 
 int main(int argc, char **argv) {
@@ -2449,8 +2515,10 @@ int main(int argc, char **argv) {
   RUN_TEST(test_add_droid_with_encryption_saves_key);
   RUN_TEST(test_encryption_choice_up_toggles_and_back_cancels);
   RUN_TEST(test_add_key_entry_back_cancels_the_add);
-  RUN_TEST(test_empty_or_all_zero_key_restarts_entry);
-  RUN_TEST(test_key_entry_takes_32_digits);
+  RUN_TEST(test_empty_or_blank_key_restarts_entry);
+  RUN_TEST(test_digit_text_key_is_accepted);
+  RUN_TEST(test_trailing_spaces_are_dropped_from_a_typed_key);
+  RUN_TEST(test_key_entry_takes_16_characters);
   RUN_TEST(test_droid_options_rows_wrap);
   RUN_TEST(test_turning_encryption_on_without_a_key_asks_for_one);
   RUN_TEST(test_encryption_toggle_keeps_the_key);
@@ -2462,7 +2530,9 @@ int main(int argc, char **argv) {
   RUN_TEST(test_switch_result_texts_for_encryption_failures);
   RUN_TEST(test_factory_reset_turns_encryption_off);
   RUN_TEST(test_render_encryption_choice);
-  RUN_TEST(test_render_link_key_entry_splits_long_keys);
+  RUN_TEST(test_render_link_key_entry);
   RUN_TEST(test_render_droid_options);
+  RUN_TEST(test_render_droid_options_full_length_key);
+  RUN_TEST(test_render_droid_options_legacy_hex_key);
   return UNITY_END();
 }

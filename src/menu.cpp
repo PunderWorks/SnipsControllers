@@ -700,29 +700,32 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
   }
 }
 
+// The key is typed as text, the same characters as a droid name, and
+// stored as hex (see link_key.h).
 void MenuController::startLinkKeyEntry(bool editing) {
   editingLinkKey_ = editing;
-  linkKeyEntry_.reset(TextEntryWidget::CharSet::kHex,
-                      DroidEntry::kMaxLinkKeyLength);
+  linkKeyEntry_.reset(TextEntryWidget::CharSet::kAlphanumeric,
+                      LinkKey::kMaxTextLength);
   screen_ = MenuScreen::kManageDroidsEnterLinkKey;
 }
 
-// An empty or all-zero key isn't a usable key (see link_key.h), so entry
-// starts over, the same way an empty PAN ID does.
+// A key that's empty (or only spaces) isn't usable (see link_key.h), so
+// entry starts over, the same way an empty PAN ID does.
 void MenuController::finishLinkKeyEntry() {
+  char hex[LinkKey::kHexLength + 1];
   char normalized[LinkKey::kHexLength + 1];
-  if (!LinkKey::normalize(linkKeyEntry_.text(), normalized)) {
-    linkKeyEntry_.reset(TextEntryWidget::CharSet::kHex,
-                        DroidEntry::kMaxLinkKeyLength);
+  if (!LinkKey::hexFromText(linkKeyEntry_.text(), hex) ||
+      !LinkKey::normalize(hex, normalized)) {
+    linkKeyEntry_.reset(TextEntryWidget::CharSet::kAlphanumeric,
+                        LinkKey::kMaxTextLength);
     return;
   }
   if (editingLinkKey_) {
-    droidStore_.setLinkKey(droidListIndex_, linkKeyEntry_.text());
+    droidStore_.setLinkKey(droidListIndex_, hex);
     droidStore_.setEncrypted(droidListIndex_, true);
     finishDroidEdit();
   } else {
-    droidStore_.add(nameEntry_.text(), panIdEntry_.text(), true,
-                    linkKeyEntry_.text());
+    droidStore_.add(nameEntry_.text(), panIdEntry_.text(), true, hex);
     droidStoreChanged_ = true;
     droidListIndex_ = 0;
     screen_ = MenuScreen::kManageDroidsList;
@@ -923,25 +926,22 @@ void formatTimeout(int totalSeconds, char *out, size_t outCapacity) {
 // halves with the character being picked on its own line.
 void renderLinkKeyEntry(const MenuController &menu, ScreenBuffer *screen) {
   const TextEntryWidget &entry = menu.linkKeyEntry();
-  screen->setLine(0, menu.editingLinkKey() ? "Set Link Key (hex)"
-                                           : "Add Droid: Key (hex)");
-  constexpr size_t kHalf = DroidEntry::kMaxLinkKeyLength / 2;
-  char half[kHalf + 1];
-  std::snprintf(half, sizeof(half), "%s", entry.text());
-  screen->setLine(1, half);
-  screen->setLine(2, entry.length() > kHalf ? entry.text() + kHalf : "");
+  screen->setLine(0, menu.editingLinkKey() ? "Set Link Key"
+                                           : "Add Droid: Link Key");
+  screen->setLine(1, entry.text());
   char line[ScreenBuffer::kMaxLineLength + 1];
   if (entry.isDoneSelected()) {
     std::snprintf(line, sizeof(line), "Next: [DONE]");
   } else {
     std::snprintf(line, sizeof(line), "Next: [%c]", entry.currentChar());
   }
-  screen->setLine(3, line);
-  std::snprintf(line, sizeof(line), "%u/%u digits",
+  screen->setLine(2, line);
+  std::snprintf(line, sizeof(line), "%u/%u chars",
                 static_cast<unsigned>(entry.length()),
-                static_cast<unsigned>(DroidEntry::kMaxLinkKeyLength));
-  screen->setLine(4, line);
-  screen->setLine(5, "Up/Down: digit");
+                static_cast<unsigned>(LinkKey::kMaxTextLength));
+  screen->setLine(3, line);
+  screen->setLine(4, "Longer is stronger");
+  screen->setLine(5, "Up/Down: letter");
   screen->setLine(6, "Click: next");
   screen->setLine(7, "Back: cancel");
 }
@@ -1126,7 +1126,27 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       std::snprintf(line, sizeof(line), "%sDelete",
                     selected == 2 ? "> " : "  ");
       screen->setLine(3, line);
-      screen->setLine(5, droid.linkKey[0] != '\0' ? "Key: set" : "Key: not set");
+      // The key as it was typed, and its hex for setting the same key on
+      // the droid's radio in XCTU: "Hex: " plus 16 digits fills a line, so
+      // a full 32-digit key takes two. A key saved as raw hex before text
+      // entry, which doesn't read as text, shows as hex only.
+      if (droid.linkKey[0] == '\0') {
+        screen->setLine(5, "Key: not set");
+        break;
+      }
+      char text[LinkKey::kMaxTextLength + 1];
+      if (LinkKey::textFromHex(droid.linkKey, text)) {
+        std::snprintf(line, sizeof(line), "Key: %s", text);
+      } else {
+        std::snprintf(line, sizeof(line), "Key: (hex only)");
+      }
+      screen->setLine(5, line);
+      std::snprintf(line, sizeof(line), "Hex: %.16s", droid.linkKey);
+      screen->setLine(6, line);
+      if (std::strlen(droid.linkKey) > 16) {
+        std::snprintf(line, sizeof(line), "     %s", droid.linkKey + 16);
+        screen->setLine(7, line);
+      }
       break;
     }
 
