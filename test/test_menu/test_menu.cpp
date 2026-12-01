@@ -1550,11 +1550,12 @@ void test_render_device_info() {
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Device Info", screen.line(0));
   // Default before SnipsController.ino ever calls setDeviceSerialLow().
-  TEST_ASSERT_EQUAL_STRING("(unknown)", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("XBee SL: (unknown)", screen.line(1));
   // The native test build has no FIRMWARE_VERSION define (that's injected
   // by scripts/firmware_version.py for the real esp32s3 build only), so
   // this is firmware_version.h's fallback.
-  TEST_ASSERT_EQUAL_STRING("FW: dev", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("FW: dev", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(3));
 }
 
 void test_device_serial_low_defaults_then_reflects_what_was_set() {
@@ -1568,7 +1569,8 @@ void test_device_serial_low_defaults_then_reflects_what_was_set() {
   selectMainMenuItem(&menu, MainMenuItem::kDeviceInfo);
   menu.onEnter(0, 0, 0);
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("41A7B3C2", screen.line(2));
+  // Label and value on one line.
+  TEST_ASSERT_EQUAL_STRING("XBee SL: 41A7B3C2", screen.line(1));
 }
 
 void test_render_factory_reset_confirm() {

@@ -1283,12 +1283,15 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
     }
 
     case MenuScreen::kDeviceInfo: {
+      // One "Label: value" per line. The SL is 8 hex digits, so its line
+      // is 17 characters; the firmware string is a short commit hash
+      // (git describe), or a tag once releases are tagged.
       screen->setLine(0, "Device Info");
-      screen->setLine(1, "XBee SL:");
-      screen->setLine(2, menu.deviceSerialLow());
       char line[ScreenBuffer::kMaxLineLength + 1];
+      std::snprintf(line, sizeof(line), "XBee SL: %s", menu.deviceSerialLow());
+      screen->setLine(1, line);
       std::snprintf(line, sizeof(line), "FW: %s", Firmware::kVersion);
-      screen->setLine(3, line);
+      screen->setLine(2, line);
       break;
     }
 
