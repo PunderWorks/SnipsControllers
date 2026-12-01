@@ -14,9 +14,11 @@ namespace BatteryThresholds {
 // blink — still fully usable, just a heads-up.
 constexpr int kWarningPercent = 10;
 
-// At/below this, a safe-shutdown countdown starts. Deliberately more
-// conservative than "0%" in battery.h's linear model (which is already
-// only 3.0V): this design has no separate battery-protection/fuel-gauge
+// At/below this, a safe-shutdown countdown starts. On battery.cpp's
+// discharge curve 5% is about 3.56 V at VSYS (and the 10% warning about
+// 3.64 V), near the end of a Li-ion cell's useful charge and well above the
+// bq25185's 3.0 V undervoltage cutoff and the buck's dropout. Kept above
+// 0% on purpose: this design has no separate battery-protection/fuel-gauge
 // IC (the bq25185 only charges), so firmware is the last line of
 // defense, and needs margin for ADC noise, voltage sag under load, and
 // the countdown itself continuing to draw power for 30 more seconds.

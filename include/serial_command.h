@@ -10,6 +10,10 @@ enum class SerialCommand {
   // reboots the board. A hung V2 board can't be switched off (RXD0's
   // pull-up holds the power latch), so the watchdog is the only way out.
   kHang,
+  // "battery": print the VSYS sense reading (raw count, calibrated pin
+  // millivolts, VSYS volts) and the battery percent, to check the reading
+  // against a multimeter.
+  kBattery,
 };
 
 class SerialCommandReader {

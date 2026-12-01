@@ -63,6 +63,16 @@ void test_overlong_line_is_dropped_whole() {
   TEST_ASSERT_TRUE(feedAll(&reader, "hang\n") == SerialCommand::kHang);
 }
 
+void test_battery_line_returns_battery() {
+  SerialCommandReader reader;
+  TEST_ASSERT_TRUE(feedAll(&reader, "battery\n") == SerialCommand::kBattery);
+  TEST_ASSERT_TRUE(feedAll(&reader, "BATTERY\r\n") ==
+                   SerialCommand::kBattery);
+  TEST_ASSERT_TRUE(feedAll(&reader, "batt\n") == SerialCommand::kNone);
+  // Commands don't leak into each other.
+  TEST_ASSERT_TRUE(feedAll(&reader, "hang\n") == SerialCommand::kHang);
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_hang_line_returns_hang);
@@ -71,5 +81,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_matching_ignores_case);
   RUN_TEST(test_other_lines_are_ignored);
   RUN_TEST(test_overlong_line_is_dropped_whole);
+  RUN_TEST(test_battery_line_returns_battery);
   return UNITY_END();
 }
