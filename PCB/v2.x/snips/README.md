@@ -128,6 +128,9 @@ Recommended bringup order:
 ## Power Architecture
 
 - Battery → bq25185 (charger and power path, 4.2V, 500mA) → TLV62569 (3.3V buck) → 3V3 for everything, including the carrier.
+- Reverse-polarity protection: Q_REV1 (AO3401A, bottom side by the buck) sits between BT1 and the charger's BAT pin, gate on GND. With the cell the right way round its body diode lifts the source and the channel turns on, conducting both ways so charging still works; the drop is about 20-45 mV at 0.6 A. A cell wired backwards is blocked.
+  - Known limit, accepted: with USB plugged in, the charger trickle-charges its BAT pin (7 mA, `IBATSC`), which turns Q_REV1 on, so a reversed cell can take that trickle until the charger's precharge timer stops it (about 3 h). Driving the gate from the cell instead would block that, but it would also stop the charger from waking a pack whose own protection has tripped, so we chose the simpler circuit.
+  - `scripts/spice/reverse_battery_sim.py` checks discharge, charging, a reversed cell, and a reversed cell with USB in.
 - Power switch: soft latch (AO3401A PFET + AO3400A NFET) controls the TLV62569 EN pin. USB does not hold it on.
 - Boot: press the power button for about a second → latch enables 3V3 → RXD0's pull-up holds the latch through D_OR2 as soon as the chip has power → firmware drives RXD0 high.
 - Shutdown: firmware sees a hold on IO21 → graceful shutdown → RXD0 low → the gate decays through R_LATCH_G1 → C_LATCH_FB1 kicks it clear of threshold as PWR_EN falls → power cut after about 0.8-2.6 s, counted from release if the button is still held.
