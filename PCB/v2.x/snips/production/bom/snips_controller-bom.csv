@@ -35,7 +35,7 @@ Refs,Quantity,Value,Footprint,MF,MPN,LCSC,Mouser,DigiKey,Hand,DNP
 "U_HALL1","1","Linear hall sensor A2 ±42mT | DRV5055A2QDBZR | TI | SOT-23","Package_TO_SOT_SMD:SOT-23","Texas Instruments","DRV5055A2QDBZR","C266131","","","",""
 "Q_LATCH1","1","N-channel MOSFET 30V 5.7A | AO3400A | AOS | SOT-23","Package_TO_SOT_SMD:SOT-23","Alpha & Omega Semicon","AO3400A","C20917","","","",""
 "Q_INV1","1","NPN transistor 40V 200mA hFE 100-300 | MMBT3904(RANGE:100-300) | JCET | SOT-23","Package_TO_SOT_SMD:SOT-23","Jiangsu Changjing Electronics Technology Co., Ltd.","MMBT3904(RANGE:100-300)","C20526","","","",""
-"Q_PWR1","1","P-channel MOSFET 30V 4A | AO3401A | AOS | SOT-23","Package_TO_SOT_SMD:SOT-23","Alpha & Omega Semicon","AO3401A","C15127","","","",""
+"Q_PWR1,Q_REV1","2","P-channel MOSFET 30V 4A | AO3401A | AOS | SOT-23","Package_TO_SOT_SMD:SOT-23","Alpha & Omega Semicon","AO3401A","C15127","","","",""
 "D_INV_ISO1","1","Schottky diode 30V 200mA | BAT54W-7-F | Diodes Inc | SOT-323","Package_TO_SOT_SMD:SOT-323_SC-70","Diodes Incorporated","BAT54W-7-F","C134417","","","",""
 "SW_PWR1,SW_THR_DN1,SW_THR_UP1,SW_TRIG_DIG1,SW_VOL_DN1,SW_VOL_UP1","6","Side-push tact switch 1.6N 100k cycles | SKRTLAE010 | Alps | SMD 4.5x3.4x3.3mm | right-angle","Button_Switch_SMD:SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010","Alps Alpine","SKRTLAE010","C110293","","","",""
 "D_VBUS_TVS1","1","TVS diode 5V bidirectional | TPPESD5V0S1BA | TECH PUBLIC | SOD-323","Diode_SMD:D_SOD-323","TECH PUBLIC","TPPESD5V0S1BA","C587144","","","",""

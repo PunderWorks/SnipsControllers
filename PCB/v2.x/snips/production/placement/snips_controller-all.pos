@@ -1,4 +1,4 @@
-### Footprint positions - created on 2026-11-19T18:17:49 ###
+### Footprint positions - created on 2026-12-01T12:40:51 ###
 ### Printed by KiCad version 10.0.5
 ## Unit = mm, Angle = deg.
 ## Side : All
@@ -29,6 +29,7 @@ L_BUCK1       2.2µH_±20%_2.9A_44mΩ_power_inductor_|_SRN4018-2R2M_|_Bourns_|_S
 Q_INV1        NPN_transistor_40V_200mA_hFE_100-300_|_MMBT3904(RANGE:100-300)_|_JCET_|_SOT-23                                                               SOT-23                                             124.9988   -85.9650    0.0000  bottom
 Q_LATCH1      N-channel_MOSFET_30V_5.7A_|_AO3400A_|_AOS_|_SOT-23                                                                                           SOT-23                                             134.3350   -77.8775  -90.0000  bottom
 Q_PWR1        P-channel_MOSFET_30V_4A_|_AO3401A_|_AOS_|_SOT-23                                                                                             SOT-23                                             138.2850   -78.0025  -90.0000  bottom
+Q_REV1        P-channel_MOSFET_30V_4A_|_AO3401A_|_AOS_|_SOT-23                                                                                             SOT-23                                             147.2375   -99.0500    0.0000  bottom
 R_BTN_PU1     100kΩ_±1%_62.5mW_|_0402WGF1003TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  126.8712   -93.7650  180.0000  bottom
 R_CC1         5.1kΩ_±1%_62.5mW_|_0402WGF5101TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  130.7750  -123.8150    0.0000  bottom
 R_CC2         5.1kΩ_±1%_62.5mW_|_0402WGF5101TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  141.7750  -126.0650    0.0000  bottom

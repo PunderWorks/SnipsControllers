@@ -1,4 +1,4 @@
-# SPICE check for the Power_Control soft-latch
+# SPICE checks for the V2 power circuits
 
 `latch_v2_sim.py` simulates the V2 button, inverter, diode-OR, latch FET and power PMOS from
 `PCB/v2.x/snips/stackup/board.kdl` and asserts the behavior we need. DRC and the netlist only prove
@@ -7,6 +7,7 @@ quiet. The original latch sim was written after exactly that kind of bug got thr
 
 ```sh
 python3 scripts/spice/latch_v2_sim.py           # all checks; exit 1 on any failure
+python3 scripts/spice/reverse_battery_sim.py    # battery reverse-polarity FET
 ```
 
 It drives `libngspice`, which KiCad bundles at
@@ -23,6 +24,21 @@ the pull-up returning at 2.0-2.8 V (30k and 100k, 5 and 20 mA), power-off with t
 of the capacitor ratio. It uses a behavioural buck, and the datasheet gives only a typical pull-up, so 30k-100k is
 a deliberately wide spread. It re-latches the circuit without C_LATCH_FB1 at every load, so read it as
 pessimistic.
+
+## Battery reverse-polarity FET
+
+`reverse_battery_sim.py` checks Q_REV1, the AO3401A between BT1 and the bq25185's BAT pin, over cell voltage
+(2.8-4.2 V) and the FET's threshold range:
+
+- a 0.6 A load: the FET is fully on, and the drop from cell to BAT stays under 60 mV;
+- charging at 500 mA: the current reaches the cell backwards through the channel;
+- a reversed cell with no USB: no current, and BAT stays above GND;
+- a reversed cell with USB in: the current is held to the charger's 7 mA trickle (`IBATSC`), BAT stays near the
+  FET's threshold, below the 1.8 V `VBATSC`, so the charger never leaves trickle mode.
+
+The charger is a current source clamped at 4.2 V, the cell is an ideal source with 50 mOhm, and the FET is a Level-1
+model fitted to the AO3401A's 85 mOhm at -2.5 V. It shares `ngspice_harness.py` and `spice_lib.py` with the
+pcb-design skill's template.
 
 ## Keeping it in sync
 
