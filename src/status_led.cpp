@@ -6,16 +6,35 @@ RgbColor StatusLedController::colorFor(SystemState state) const {
   switch (state) {
     case SystemState::kBooting:
       return {0, 0, 255};        // blue
-    case SystemState::kConnected:
+    case SystemState::kBatteryHigh:
       return {0, 255, 0};        // green
-    case SystemState::kDisconnected:
+    case SystemState::kBatteryMedium:
       return {255, 255, 0};      // yellow
+    case SystemState::kBatteryLow:
+      return {255, 0, 0};        // red
     case SystemState::kCharging:
       return {255, 165, 0};      // orange
     case SystemState::kError:
       return {255, 0, 0};        // red
   }
   return {0, 0, 0};
+}
+
+SystemState batteryLevelState(int batteryPercent) {
+  if (batteryPercent <= StatusLedThresholds::kRedAtOrBelowPercent) {
+    return SystemState::kBatteryLow;
+  }
+  if (batteryPercent < StatusLedThresholds::kYellowBelowPercent) {
+    return SystemState::kBatteryMedium;
+  }
+  return SystemState::kBatteryHigh;
+}
+
+StatusLedShow statusLedFor(const StatusLedInputs &inputs) {
+  if (inputs.chargerFault) return {SystemState::kError, false};
+  if (inputs.charging) return {SystemState::kCharging, false};
+  const bool blinking = !inputs.droidConnected || inputs.lowBatteryAlert;
+  return {batteryLevelState(inputs.batteryPercent), blinking};
 }
 
 namespace {

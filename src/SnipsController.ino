@@ -559,15 +559,16 @@ void setup() {
   // block below).
   rgbLed.begin();
   const SystemState bringUpSequence[] = {
-      SystemState::kBooting, SystemState::kConnected,
-      SystemState::kDisconnected, SystemState::kCharging,
+      SystemState::kBooting,       SystemState::kBatteryHigh,
+      SystemState::kBatteryMedium, SystemState::kCharging,
       SystemState::kError,
   };
   for (SystemState state : bringUpSequence) {
     rgbLed.show(statusColor(state));
     delay(300);
   }
-  rgbLed.show(statusColor(SystemState::kDisconnected));
+  // Blue until the once-a-second block shows the battery color.
+  rgbLed.show(statusColor(SystemState::kBooting));
 
   // Reboots the board if loop() stops returning for 5 s (the task
   // watchdog's timeout and panic setting come from the Arduino core's
@@ -984,24 +985,20 @@ void loop() {
       signalKnown = true;
     }
 
-    SystemState ledState;
-    if (chargeState == ChargeState::kLatchedFault) {
-      ledState = SystemState::kError;
-    } else if (chargeState == ChargeState::kCharging) {
-      ledState = SystemState::kCharging;
-    } else if (droidConnected(now)) {
-      ledState = SystemState::kConnected;
-    } else {
-      ledState = SystemState::kDisconnected;
-    }
-    // Blinks the status LED in lockstep with the on-screen battery
-    // indicator (see low_battery.h) rather than showing its normal
-    // color solidly — already suppressed while charging internally.
-    const bool blinkLedOff =
-        (lowBatteryMonitor.isWarning() ||
-         lowBatteryMonitor.isInShutdownCountdown()) &&
-        !lowBatteryMonitor.blinkOn();
-    rgbLed.show(blinkLedOff ? RgbColor{0, 0, 0} : statusColor(ledState));
+    // Battery color, blinking while no droid is connected or the battery
+    // is low (see status_led.h). Every blink uses the low-battery
+    // monitor's phase, so the LED flashes in step with the on-screen
+    // battery indicator.
+    StatusLedInputs ledInputs;
+    ledInputs.chargerFault = chargeState == ChargeState::kLatchedFault;
+    ledInputs.charging = chargeState == ChargeState::kCharging;
+    ledInputs.droidConnected = droidConnected(now);
+    ledInputs.batteryPercent = batteryPercent;
+    ledInputs.lowBatteryAlert = lowBatteryMonitor.isWarning() ||
+                                lowBatteryMonitor.isInShutdownCountdown();
+    const StatusLedShow led = statusLedFor(ledInputs);
+    const bool ledOff = led.blinking && !lowBatteryMonitor.blinkOn();
+    rgbLed.show(ledOff ? RgbColor{0, 0, 0} : statusColor(led.state));
 
     // A charging fault takes over the operating screen (but not active
     // menu navigation) for as long as it persists — this checks once a

@@ -13,20 +13,92 @@ void test_booting_is_blue() {
   TEST_ASSERT_EQUAL_UINT8(255, color.b);
 }
 
-void test_connected_is_green() {
+void test_battery_high_is_green() {
   StatusLedController controller;
-  RgbColor color = controller.colorFor(SystemState::kConnected);
+  RgbColor color = controller.colorFor(SystemState::kBatteryHigh);
   TEST_ASSERT_EQUAL_UINT8(0, color.r);
   TEST_ASSERT_EQUAL_UINT8(255, color.g);
   TEST_ASSERT_EQUAL_UINT8(0, color.b);
 }
 
-void test_disconnected_is_yellow() {
+void test_battery_medium_is_yellow() {
   StatusLedController controller;
-  RgbColor color = controller.colorFor(SystemState::kDisconnected);
+  RgbColor color = controller.colorFor(SystemState::kBatteryMedium);
   TEST_ASSERT_EQUAL_UINT8(255, color.r);
   TEST_ASSERT_EQUAL_UINT8(255, color.g);
   TEST_ASSERT_EQUAL_UINT8(0, color.b);
+}
+
+void test_battery_low_is_red() {
+  StatusLedController controller;
+  RgbColor color = controller.colorFor(SystemState::kBatteryLow);
+  TEST_ASSERT_EQUAL_UINT8(255, color.r);
+  TEST_ASSERT_EQUAL_UINT8(0, color.g);
+  TEST_ASSERT_EQUAL_UINT8(0, color.b);
+}
+
+// ---- battery gauge -----------------------------------------------------------
+
+void test_battery_gauge_thresholds() {
+  TEST_ASSERT_TRUE(SystemState::kBatteryHigh == batteryLevelState(100));
+  TEST_ASSERT_TRUE(SystemState::kBatteryHigh == batteryLevelState(50));
+  TEST_ASSERT_TRUE(SystemState::kBatteryMedium == batteryLevelState(49));
+  TEST_ASSERT_TRUE(SystemState::kBatteryMedium == batteryLevelState(26));
+  TEST_ASSERT_TRUE(SystemState::kBatteryLow == batteryLevelState(25));
+  TEST_ASSERT_TRUE(SystemState::kBatteryLow == batteryLevelState(0));
+}
+
+namespace {
+StatusLedInputs connectedAt(int percent) {
+  StatusLedInputs inputs;
+  inputs.droidConnected = true;
+  inputs.batteryPercent = percent;
+  return inputs;
+}
+}  // namespace
+
+void test_connected_shows_steady_battery_color() {
+  const StatusLedShow high = statusLedFor(connectedAt(80));
+  TEST_ASSERT_TRUE(SystemState::kBatteryHigh == high.state);
+  TEST_ASSERT_FALSE(high.blinking);
+  TEST_ASSERT_TRUE(SystemState::kBatteryMedium ==
+                   statusLedFor(connectedAt(40)).state);
+  TEST_ASSERT_TRUE(SystemState::kBatteryLow ==
+                   statusLedFor(connectedAt(20)).state);
+}
+
+void test_disconnected_blinks_the_battery_color() {
+  StatusLedInputs inputs = connectedAt(80);
+  inputs.droidConnected = false;
+  const StatusLedShow led = statusLedFor(inputs);
+  TEST_ASSERT_TRUE(SystemState::kBatteryHigh == led.state);
+  TEST_ASSERT_TRUE(led.blinking);
+}
+
+void test_low_battery_alert_blinks_even_when_connected() {
+  StatusLedInputs inputs = connectedAt(8);
+  inputs.lowBatteryAlert = true;
+  const StatusLedShow led = statusLedFor(inputs);
+  TEST_ASSERT_TRUE(SystemState::kBatteryLow == led.state);
+  TEST_ASSERT_TRUE(led.blinking);
+}
+
+void test_charging_is_steady_orange_whatever_the_battery() {
+  StatusLedInputs inputs = connectedAt(10);
+  inputs.droidConnected = false;  // would otherwise blink
+  inputs.charging = true;
+  const StatusLedShow led = statusLedFor(inputs);
+  TEST_ASSERT_TRUE(SystemState::kCharging == led.state);
+  TEST_ASSERT_FALSE(led.blinking);
+}
+
+void test_charger_fault_beats_charging() {
+  StatusLedInputs inputs = connectedAt(90);
+  inputs.charging = true;
+  inputs.chargerFault = true;
+  const StatusLedShow led = statusLedFor(inputs);
+  TEST_ASSERT_TRUE(SystemState::kError == led.state);
+  TEST_ASSERT_FALSE(led.blinking);
 }
 
 void test_charging_is_orange() {
@@ -101,8 +173,15 @@ void test_scale_color_zero_scale_is_off() {
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_booting_is_blue);
-  RUN_TEST(test_connected_is_green);
-  RUN_TEST(test_disconnected_is_yellow);
+  RUN_TEST(test_battery_high_is_green);
+  RUN_TEST(test_battery_medium_is_yellow);
+  RUN_TEST(test_battery_low_is_red);
+  RUN_TEST(test_battery_gauge_thresholds);
+  RUN_TEST(test_connected_shows_steady_battery_color);
+  RUN_TEST(test_disconnected_blinks_the_battery_color);
+  RUN_TEST(test_low_battery_alert_blinks_even_when_connected);
+  RUN_TEST(test_charging_is_steady_orange_whatever_the_battery);
+  RUN_TEST(test_charger_fault_beats_charging);
   RUN_TEST(test_charging_is_orange);
   RUN_TEST(test_error_is_red);
   RUN_TEST(test_unknown_state_is_off);
