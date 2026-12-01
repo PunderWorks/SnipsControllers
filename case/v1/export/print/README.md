@@ -20,7 +20,7 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 | Part | Colours | Orientation | Supports |
 |---|---|---|---|
 | Body | white + blue | floor on the bed, open top up (as modelled) | none. Hinge knuckles have a 45 deg underside into the back wall; panel insets and inlay pockets are on vertical walls |
-| Lid | grey + blue + red | **dome top on the bed** (the pie panels print as the first layers), rim up | none. The dome is a 45 deg chamfer that rounds into the side walls, so nothing overhangs past 45 deg; the hinge knuckles have 45 deg gussets underneath in this orientation, and the magnet boss runs up into the ceiling along the 45 deg cavity chamfer. Only the 2.3 mm pin holes bridge. (Earlier versions had an 8 mm dome rounding that needed supports this way up.) |
+| Lid | grey + blue + red | **dome top on the bed** (the pie panels print as the first layers), rim up | none. The dome is a 45 deg chamfer that rounds into the side walls, so nothing overhangs past 45 deg; the hinge knuckles have 45 deg gussets underneath in this orientation, and the magnet boss runs up into the ceiling along the 45 deg cavity chamfer. Only the 2.3 mm pin holes bridge. Sliced top-down, the slicer adds no supports (12/1); not yet printed in this shape. (Earlier versions had a dome rounding that needed supports this way up.) |
 | Insert_Std | one colour | floor on the bed, pockets up | none. Print this one for standard (14500) shells |
 | Insert_Pouch | one colour | floor on the bed, pockets up | none. Print this one for pouch-cell shells |
 | LidInsert | one colour | ceiling side on the bed, pads up | none. The plate edge is a 45 deg chamfer |
