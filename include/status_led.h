@@ -11,7 +11,6 @@
 // connected shows as a slow blink: steady when connected, blinking when
 // not. See statusLedFor().
 enum class SystemState {
-  kBooting,         // blue, only during the boot color check
   kBatteryHigh,     // green
   kBatteryMedium,   // yellow
   kBatteryLow,      // red

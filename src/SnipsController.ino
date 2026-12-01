@@ -371,6 +371,29 @@ void setup() {
   pinMode(PinAssignment::kXbeeSleepRq, OUTPUT);
   digitalWrite(PinAssignment::kXbeeSleepRq, LOW);
 
+  // Status LED on straight away, so pressing power shows something at
+  // once: the OLED only lights a few seconds later. It shows the color
+  // loop() will (battery gauge, or orange/red for charging/a fault),
+  // from one VSYS reading and the charger's STAT pins, steady until
+  // loop() takes over. Needs the saved LED brightness first.
+  powerConfig = PowerConfigStore::load();
+  // bq25185 STAT1/STAT2: open-drain, external 10kOhm pull-up to 3V3 (see
+  // PCB/v2.x/snips/GPIO_table.md) — plain INPUT, no internal pull needed.
+  pinMode(PinAssignment::kChargeStat1, INPUT);
+  pinMode(PinAssignment::kChargeStat2, INPUT);
+  // Calibrated millivolts, not a raw count: see battery.h.
+  const int bootBatteryPercent = batteryMonitor.percentForPinMillivolts(
+      analogReadMilliVolts(PinAssignment::kVsysSense));
+  const ChargeState bootChargeState = batteryMonitor.chargeStateFor(
+      digitalRead(PinAssignment::kChargeStat1) == HIGH,
+      digitalRead(PinAssignment::kChargeStat2) == HIGH);
+  StatusLedInputs bootLed;
+  bootLed.chargerFault = bootChargeState == ChargeState::kLatchedFault;
+  bootLed.charging = bootChargeState == ChargeState::kCharging;
+  bootLed.batteryPercent = bootBatteryPercent;
+  rgbLed.begin();
+  rgbLed.show(statusColor(statusLedFor(bootLed).state));
+
   // 80 MHz instead of the default 240 MHz. Wi-Fi and Bluetooth are never
   // started, and nothing here is compute-bound: the SPI, I2C, RMT and USB
   // peripherals run from the 80 MHz APB clock either way, so only the CPU
@@ -417,10 +440,6 @@ void setup() {
   // low_battery.h): unlike the running-countdown case, no session has
   // started yet, so there's nothing to gracefully wind down.
   {
-    const int vsysPinMillivoltsAtBoot =
-        analogReadMilliVolts(PinAssignment::kVsysSense);
-    const int bootBatteryPercent =
-        batteryMonitor.percentForPinMillivolts(vsysPinMillivoltsAtBoot);
     if (bootBatteryPercent <= BatteryThresholds::kCriticalPercent) {
       Serial.println("Battery critical at boot -- powering off.");
       if (oledDisplay.begin()) {
@@ -453,11 +472,6 @@ void setup() {
     pinMode(Buttons::kPins[i], INPUT_PULLUP);
   }
 
-  // bq25185 STAT1/STAT2: open-drain, external 10kOhm pull-up to 3V3 (see
-  // PCB/v2.x/snips/GPIO_table.md) — plain INPUT, no internal pull needed.
-  pinMode(PinAssignment::kChargeStat1, INPUT);
-  pinMode(PinAssignment::kChargeStat2, INPUT);
-
   // Restores any previously-run trigger/stick calibration; defaults to an
   // uncalibrated full ADC range if none has been saved yet.
   calibrationData = CalibrationStore::load();
@@ -473,10 +487,9 @@ void setup() {
   statusLayout = DisplayLayoutStore::load();
   menuController.setStatusLayout(&statusLayout);
 
-  // Restores any previously-saved power management settings; defaults to
-  // every idle stage on Never (no behavior change) if none has been saved
-  // yet.
-  powerConfig = PowerConfigStore::load();
+  // Previously-saved power management settings (loaded at the top of
+  // setup(), for the LED brightness); every idle stage defaults to Never
+  // (no behavior change) if none has been saved yet.
   powerManager.setConfig(powerConfig);
   menuController.setPowerConfig(&powerConfig);
 
@@ -552,23 +565,6 @@ void setup() {
   } else {
     Serial.println("OLED not found at boot.");
   }
-
-  // Bring-up check per PCB/v2.x/snips/README.md's recommended order: cycle through
-  // every status color once to prove RMT output on the real LED. Real
-  // state takes over once loop() starts running (see the once-a-second
-  // block below).
-  rgbLed.begin();
-  const SystemState bringUpSequence[] = {
-      SystemState::kBooting,       SystemState::kBatteryHigh,
-      SystemState::kBatteryMedium, SystemState::kCharging,
-      SystemState::kError,
-  };
-  for (SystemState state : bringUpSequence) {
-    rgbLed.show(statusColor(state));
-    delay(300);
-  }
-  // Blue until the once-a-second block shows the battery color.
-  rgbLed.show(statusColor(SystemState::kBooting));
 
   // Reboots the board if loop() stops returning for 5 s (the task
   // watchdog's timeout and panic setting come from the Arduino core's

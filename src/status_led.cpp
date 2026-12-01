@@ -4,8 +4,6 @@
 
 RgbColor StatusLedController::colorFor(SystemState state) const {
   switch (state) {
-    case SystemState::kBooting:
-      return {0, 0, 255};        // blue
     case SystemState::kBatteryHigh:
       return {0, 255, 0};        // green
     case SystemState::kBatteryMedium:

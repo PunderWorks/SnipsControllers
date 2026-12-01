@@ -5,14 +5,6 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-void test_booting_is_blue() {
-  StatusLedController controller;
-  RgbColor color = controller.colorFor(SystemState::kBooting);
-  TEST_ASSERT_EQUAL_UINT8(0, color.r);
-  TEST_ASSERT_EQUAL_UINT8(0, color.g);
-  TEST_ASSERT_EQUAL_UINT8(255, color.b);
-}
-
 void test_battery_high_is_green() {
   StatusLedController controller;
   RgbColor color = controller.colorFor(SystemState::kBatteryHigh);
@@ -172,7 +164,6 @@ void test_scale_color_zero_scale_is_off() {
 
 int main(int argc, char **argv) {
   UNITY_BEGIN();
-  RUN_TEST(test_booting_is_blue);
   RUN_TEST(test_battery_high_is_green);
   RUN_TEST(test_battery_medium_is_yellow);
   RUN_TEST(test_battery_low_is_red);
