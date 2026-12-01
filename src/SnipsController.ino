@@ -406,21 +406,17 @@ void setup() {
   // Bring-up aid: this board has no external USB-UART bridge chip (see
   // PCB/v2.x/snips/GPIO_table.md) — Serial goes over the
   // ESP32-S3's native USB-CDC peripheral, which has to fully
-  // re-enumerate with the host after every reset. That consistently
-  // takes longer than this firmware needs to reach its early boot
-  // prints, so they were getting lost even with a monitor already open
-  // and waiting -- 2000ms wasn't long enough to reliably cover a real
-  // dev machine's reconnect time (observed several seconds on one
-  // laptop). HWCDC's bool operator reflects the real host-connection
-  // state, not just whether begin() was called.
+  // re-enumerate with the host after every reset, so the earliest boot
+  // prints can be lost before a monitor reconnects. HWCDC's bool operator
+  // reflects the real host-connection state, not just whether begin()
+  // was called.
   //
-  // TODO(bring-up): this wait fires on every boot with no host attached
-  // too -- i.e. every real-world power-on once this ships, not just
-  // during debugging. 5s of dead time before the splash even shows up
-  // is fine for now but not acceptable in the field; shorten this back
-  // down (or make it conditional on something cheap to detect, like a
-  // held button) before this goes to an actual user.
-  constexpr unsigned long kSerialWaitMs = 5000;
+  // Kept to about a second: the wait also runs on every power-on with no
+  // computer attached, where it only delays the boot screen. It was 5 s,
+  // which covered a slow laptop's reconnect (several seconds were seen on
+  // one). At 1 s a slow host can miss the first boot lines (the build and
+  // reset reason); everything after reconnecting still prints.
+  constexpr unsigned long kSerialWaitMs = 1000;
   const unsigned long serialWaitStartMs = millis();
   while (!Serial && millis() - serialWaitStartMs < kSerialWaitMs) {
     delay(10);
