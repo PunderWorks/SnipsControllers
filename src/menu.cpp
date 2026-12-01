@@ -12,8 +12,8 @@
 namespace {
 // A 64-bit all-zero PAN ID — Digi's convention for "unconfigured," used
 // by Factory Reset to make sure the radio doesn't quietly stay
-// associated with whatever droid it was last on. See the
-// kFactoryResetConfirm case in MenuController::onEnter().
+// associated with whatever droid it was last on. See
+// MenuController::confirmFactoryReset().
 constexpr const char *kClearedPanId = "0000000000000000";
 
 // currentDroidName() before any droid is chosen, and after Factory Reset.
@@ -37,19 +37,67 @@ const char *mainMenuItemLabel(MainMenuItem item) {
   switch (item) {
     case MainMenuItem::kSwitchDroid: return "Switch Droid";
     case MainMenuItem::kManageDroids: return "Manage Droids";
-    case MainMenuItem::kCalibrateStick: return "Calibrate Stick";
-    case MainMenuItem::kStickDeadzone: return "Stick Deadzone";
-    case MainMenuItem::kCalibrateTrigger: return "Calibrate Trigger";
-    case MainMenuItem::kDisplayConfig: return "Display Config";
-    case MainMenuItem::kBrightness: return "Brightness";
-    case MainMenuItem::kPowerConfig: return "Power Management";
     case MainMenuItem::kDeviceInfo: return "Device Info";
-    case MainMenuItem::kButtonTest: return "Button Test";
-    case MainMenuItem::kStickTest: return "Stick Test";
-    case MainMenuItem::kTriggerTest: return "Trigger Test";
-    case MainMenuItem::kMotionTest: return "Motion Test";
+    case MainMenuItem::kPowerConfig: return "Power Management";
+    case MainMenuItem::kDisplay: return "Display";
+    case MainMenuItem::kCalibration: return "Calibration";
+    case MainMenuItem::kTests: return "Tests";
     case MainMenuItem::kFactoryReset: return "Factory Reset";
-    default: return "Unknown";
+    case MainMenuItem::kCount: break;
+  }
+  return "Unknown";
+}
+
+const char *displayMenuItemLabel(DisplayMenuItem item) {
+  switch (item) {
+    case DisplayMenuItem::kBrightness: return "Brightness";
+    case DisplayMenuItem::kConfiguration: return "Configuration";
+    case DisplayMenuItem::kCount: break;
+  }
+  return "Unknown";
+}
+
+const char *calibrationMenuItemLabel(CalibrationMenuItem item) {
+  switch (item) {
+    case CalibrationMenuItem::kStickCalibration: return "Stick Calibration";
+    case CalibrationMenuItem::kStickDeadzone: return "Stick Deadzone";
+    case CalibrationMenuItem::kTriggerCalibration:
+      return "Trigger Calibration";
+    case CalibrationMenuItem::kCount: break;
+  }
+  return "Unknown";
+}
+
+const char *testsMenuItemLabel(TestsMenuItem item) {
+  switch (item) {
+    case TestsMenuItem::kButtonTest: return "Button Test";
+    case TestsMenuItem::kStickTest: return "Stick Test";
+    case TestsMenuItem::kTriggerTest: return "Trigger Test";
+    case TestsMenuItem::kMotionTest: return "Motion Test";
+    case TestsMenuItem::kCount: break;
+  }
+  return "Unknown";
+}
+
+MenuScreen parentMenuScreen(MenuScreen screen) {
+  switch (screen) {
+    case MenuScreen::kInactive:
+    case MenuScreen::kMainMenu:
+      return MenuScreen::kInactive;
+    case MenuScreen::kBrightness:
+    case MenuScreen::kDisplayConfig:
+      return MenuScreen::kDisplayMenu;
+    case MenuScreen::kCalibrateStick:
+    case MenuScreen::kStickDeadzone:
+    case MenuScreen::kCalibrateTrigger:
+      return MenuScreen::kCalibrationMenu;
+    case MenuScreen::kButtonTest:
+    case MenuScreen::kStickTest:
+    case MenuScreen::kTriggerTest:
+    case MenuScreen::kMotionTest:
+      return MenuScreen::kTestsMenu;
+    default:
+      return MenuScreen::kMainMenu;
   }
 }
 
@@ -105,6 +153,24 @@ void MenuController::onUp() {
       mainMenuIndex_ = wrapIndex(mainMenuIndex_ - 1,
                                 static_cast<int>(MainMenuItem::kCount));
       break;
+    case MenuScreen::kDisplayMenu:
+      displayMenuIndex_ = wrapIndex(displayMenuIndex_ - 1,
+                                    static_cast<int>(DisplayMenuItem::kCount));
+      break;
+    case MenuScreen::kCalibrationMenu:
+      calibrationMenuIndex_ =
+          wrapIndex(calibrationMenuIndex_ - 1,
+                    static_cast<int>(CalibrationMenuItem::kCount));
+      break;
+    case MenuScreen::kTestsMenu:
+      testsMenuIndex_ = wrapIndex(testsMenuIndex_ - 1,
+                                  static_cast<int>(TestsMenuItem::kCount));
+      break;
+    case MenuScreen::kFactoryResetConfirm:
+      factoryResetChoiceIndex_ =
+          wrapIndex(factoryResetChoiceIndex_ - 1,
+                    static_cast<int>(FactoryResetChoice::kCount));
+      break;
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
         droidListIndex_ = wrapIndex(droidListIndex_ - 1,
@@ -157,6 +223,24 @@ void MenuController::onDown() {
     case MenuScreen::kMainMenu:
       mainMenuIndex_ = wrapIndex(mainMenuIndex_ + 1,
                                 static_cast<int>(MainMenuItem::kCount));
+      break;
+    case MenuScreen::kDisplayMenu:
+      displayMenuIndex_ = wrapIndex(displayMenuIndex_ + 1,
+                                    static_cast<int>(DisplayMenuItem::kCount));
+      break;
+    case MenuScreen::kCalibrationMenu:
+      calibrationMenuIndex_ =
+          wrapIndex(calibrationMenuIndex_ + 1,
+                    static_cast<int>(CalibrationMenuItem::kCount));
+      break;
+    case MenuScreen::kTestsMenu:
+      testsMenuIndex_ = wrapIndex(testsMenuIndex_ + 1,
+                                  static_cast<int>(TestsMenuItem::kCount));
+      break;
+    case MenuScreen::kFactoryResetConfirm:
+      factoryResetChoiceIndex_ =
+          wrapIndex(factoryResetChoiceIndex_ + 1,
+                    static_cast<int>(FactoryResetChoice::kCount));
       break;
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
@@ -245,6 +329,9 @@ void MenuController::onBack() {
     case MenuScreen::kMainMenu:
       screen_ = MenuScreen::kInactive;
       break;
+    case MenuScreen::kDisplayMenu:
+    case MenuScreen::kCalibrationMenu:
+    case MenuScreen::kTestsMenu:
     case MenuScreen::kSwitchDroidList:
     case MenuScreen::kManageDroidsList:
       screen_ = MenuScreen::kMainMenu;
@@ -278,12 +365,13 @@ void MenuController::onBack() {
       break;
     case MenuScreen::kCalibrateStick:
       stickFlow_ = StickCalibrationFlow();
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = parentMenuScreen(screen_);
       break;
     case MenuScreen::kCalibrateTrigger:
       triggerFlow_ = TriggerCalibrationFlow();
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = parentMenuScreen(screen_);
       break;
+    // Back to the list each was opened from (see parentMenuScreen()).
     case MenuScreen::kStickDeadzone:
     case MenuScreen::kDisplayConfig:
     case MenuScreen::kBrightness:
@@ -294,7 +382,7 @@ void MenuController::onBack() {
     case MenuScreen::kTriggerTest:
     case MenuScreen::kMotionTest:
     case MenuScreen::kFactoryResetConfirm:
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = parentMenuScreen(screen_);
       break;
     case MenuScreen::kInactive:
       break;
@@ -311,48 +399,27 @@ void MenuController::enterMainMenuItem(MainMenuItem item) {
       droidListIndex_ = 0;
       screen_ = MenuScreen::kManageDroidsList;
       break;
-    case MainMenuItem::kCalibrateStick:
-      stickFlow_ = StickCalibrationFlow();
-      screen_ = MenuScreen::kCalibrateStick;
-      break;
-    case MainMenuItem::kStickDeadzone:
-      screen_ = MenuScreen::kStickDeadzone;
-      break;
-    case MainMenuItem::kCalibrateTrigger:
-      triggerFlow_ = TriggerCalibrationFlow();
-      screen_ = MenuScreen::kCalibrateTrigger;
-      break;
-    case MainMenuItem::kDisplayConfig:
-      displayLayoutIndex_ =
-          statusLayout_ != nullptr ? static_cast<int>(*statusLayout_) : 0;
-      screen_ = MenuScreen::kDisplayConfig;
-      break;
-    case MainMenuItem::kBrightness:
-      brightnessRowIndex_ = 0;
-      screen_ = MenuScreen::kBrightness;
+    case MainMenuItem::kDeviceInfo:
+      screen_ = MenuScreen::kDeviceInfo;
       break;
     case MainMenuItem::kPowerConfig:
       powerConfigRowIndex_ = 0;
       screen_ = MenuScreen::kPowerConfig;
       break;
-    case MainMenuItem::kDeviceInfo:
-      screen_ = MenuScreen::kDeviceInfo;
+    case MainMenuItem::kDisplay:
+      displayMenuIndex_ = 0;
+      screen_ = MenuScreen::kDisplayMenu;
       break;
-    case MainMenuItem::kButtonTest:
-      lastTestedButtonIndex_ = -1;
-      screen_ = MenuScreen::kButtonTest;
+    case MainMenuItem::kCalibration:
+      calibrationMenuIndex_ = 0;
+      screen_ = MenuScreen::kCalibrationMenu;
       break;
-    case MainMenuItem::kStickTest:
-      screen_ = MenuScreen::kStickTest;
-      break;
-    case MainMenuItem::kTriggerTest:
-      screen_ = MenuScreen::kTriggerTest;
-      break;
-    case MainMenuItem::kMotionTest:
-      motionTest_.reset();
-      screen_ = MenuScreen::kMotionTest;
+    case MainMenuItem::kTests:
+      testsMenuIndex_ = 0;
+      screen_ = MenuScreen::kTestsMenu;
       break;
     case MainMenuItem::kFactoryReset:
+      factoryResetChoiceIndex_ = static_cast<int>(FactoryResetChoice::kCancel);
       screen_ = MenuScreen::kFactoryResetConfirm;
       break;
     case MainMenuItem::kCount:
@@ -360,10 +427,96 @@ void MenuController::enterMainMenuItem(MainMenuItem item) {
   }
 }
 
+void MenuController::enterDisplayMenuItem(DisplayMenuItem item) {
+  switch (item) {
+    case DisplayMenuItem::kBrightness:
+      brightnessRowIndex_ = 0;
+      screen_ = MenuScreen::kBrightness;
+      break;
+    case DisplayMenuItem::kConfiguration:
+      displayLayoutIndex_ =
+          statusLayout_ != nullptr ? static_cast<int>(*statusLayout_) : 0;
+      screen_ = MenuScreen::kDisplayConfig;
+      break;
+    case DisplayMenuItem::kCount:
+      break;
+  }
+}
+
+void MenuController::enterCalibrationMenuItem(CalibrationMenuItem item) {
+  switch (item) {
+    case CalibrationMenuItem::kStickCalibration:
+      stickFlow_ = StickCalibrationFlow();
+      screen_ = MenuScreen::kCalibrateStick;
+      break;
+    case CalibrationMenuItem::kStickDeadzone:
+      screen_ = MenuScreen::kStickDeadzone;
+      break;
+    case CalibrationMenuItem::kTriggerCalibration:
+      triggerFlow_ = TriggerCalibrationFlow();
+      screen_ = MenuScreen::kCalibrateTrigger;
+      break;
+    case CalibrationMenuItem::kCount:
+      break;
+  }
+}
+
+void MenuController::enterTestsMenuItem(TestsMenuItem item) {
+  switch (item) {
+    case TestsMenuItem::kButtonTest:
+      lastTestedButtonIndex_ = -1;
+      screen_ = MenuScreen::kButtonTest;
+      break;
+    case TestsMenuItem::kStickTest:
+      screen_ = MenuScreen::kStickTest;
+      break;
+    case TestsMenuItem::kTriggerTest:
+      screen_ = MenuScreen::kTriggerTest;
+      break;
+    case TestsMenuItem::kMotionTest:
+      motionTest_.reset();
+      screen_ = MenuScreen::kMotionTest;
+      break;
+    case TestsMenuItem::kCount:
+      break;
+  }
+}
+
+void MenuController::confirmFactoryReset() {
+  factoryResetConfirmed_ = true;
+  droidStore_ = DroidStore();
+  droidStoreChanged_ = true;
+  // A factory reset should genuinely disconnect from whatever droid
+  // this controller was last on — leaving it silently still joined
+  // post-reset would be confusing. Clears the PAN ID to a neutral,
+  // unconfigured value and forces an immediate leave — deliberately
+  // no rejoinNetwork() call after, unlike a normal Switch Droid: it
+  // should sit disconnected until the user explicitly picks a new
+  // droid, not auto-associate with whatever it can find. Everything
+  // else about the radio (SL, etc.) is untouched.
+  // Encryption goes back to the module's default (off) too; the PAN ID
+  // write's WR commits both.
+  if (xbeeTransport_ != nullptr) {
+    xbeeTransport_->leaveNetwork();
+    xbeeTransport_->setEncryption(false, nullptr);
+    xbeeTransport_->setPanId(kClearedPanId);
+  }
+  setCurrentDroidName(kNoDroidName);
+}
+
 void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
   switch (screen_) {
     case MenuScreen::kMainMenu:
       enterMainMenuItem(selectedMainMenuItem());
+      break;
+    case MenuScreen::kDisplayMenu:
+      enterDisplayMenuItem(selectedDisplayMenuItem());
+      break;
+    case MenuScreen::kCalibrationMenu:
+      enterCalibrationMenuItem(selectedCalibrationMenuItem());
+      break;
+    case MenuScreen::kTestsMenu:
+      enterTestsMenuItem(selectedTestsMenuItem());
       break;
 
     case MenuScreen::kSwitchDroidList:
@@ -451,7 +604,7 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
         hasNewTriggerCalibration_ = true;
         pendingTriggerMin_ = triggerFlow_.min();
         pendingTriggerMax_ = triggerFlow_.max();
-        screen_ = MenuScreen::kMainMenu;
+        screen_ = parentMenuScreen(screen_);
       }
       break;
 
@@ -470,7 +623,7 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
           pendingStickMaxX_ = stickFlow_.maxX();
           pendingStickMinY_ = stickFlow_.minY();
           pendingStickMaxY_ = stickFlow_.maxY();
-          screen_ = MenuScreen::kMainMenu;
+          screen_ = parentMenuScreen(screen_);
         }
       }
       break;
@@ -510,7 +663,7 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       break;
 
     case MenuScreen::kDeviceInfo:
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = parentMenuScreen(screen_);
       break;
 
     // Not reached in normal operation — SnipsController.ino routes button
@@ -534,27 +687,12 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
     case MenuScreen::kStickDeadzone:
       break;
 
+    // Enter acts on the selected choice; Cancel does the same as Back.
     case MenuScreen::kFactoryResetConfirm:
-      factoryResetConfirmed_ = true;
-      droidStore_ = DroidStore();
-      droidStoreChanged_ = true;
-      // A factory reset should genuinely disconnect from whatever droid
-      // this controller was last on — leaving it silently still joined
-      // post-reset would be confusing. Clears the PAN ID to a neutral,
-      // unconfigured value and forces an immediate leave — deliberately
-      // no rejoinNetwork() call after, unlike a normal Switch Droid: it
-      // should sit disconnected until the user explicitly picks a new
-      // droid, not auto-associate with whatever it can find. Everything
-      // else about the radio (SL, etc.) is untouched.
-      // Encryption goes back to the module's default (off) too; the PAN ID
-      // write's WR commits both.
-      if (xbeeTransport_ != nullptr) {
-        xbeeTransport_->leaveNetwork();
-        xbeeTransport_->setEncryption(false, nullptr);
-        xbeeTransport_->setPanId(kClearedPanId);
+      if (selectedFactoryResetChoice() == FactoryResetChoice::kReset) {
+        confirmFactoryReset();
       }
-      setCurrentDroidName(kNoDroidName);
-      screen_ = MenuScreen::kMainMenu;
+      screen_ = parentMenuScreen(screen_);
       break;
 
     case MenuScreen::kInactive:
@@ -822,6 +960,30 @@ const char *switchResultText(DroidSwitchResult result) {
   }
 }
 
+// A titled list with a "> " cursor, for the main menu and its submenus.
+// Scrolls to keep the selection visible once there are more items than fit
+// below the title line.
+void renderMenuList(ScreenBuffer *screen, const char *title, int totalItems,
+                    int selected, const char *(*label)(int index)) {
+  screen->setLine(0, title);
+  char line[ScreenBuffer::kMaxLineLength + 1];
+  constexpr int kVisibleRows = static_cast<int>(ScreenBuffer::kMaxLines) - 1;
+  int windowStart = 0;
+  if (totalItems > kVisibleRows) {
+    windowStart = selected - (kVisibleRows - 1);
+    if (windowStart < 0) windowStart = 0;
+    const int maxStart = totalItems - kVisibleRows;
+    if (windowStart > maxStart) windowStart = maxStart;
+  }
+  for (int row = 0; row < kVisibleRows && windowStart + row < totalItems;
+       ++row) {
+    const int i = windowStart + row;
+    std::snprintf(line, sizeof(line), "%s%s", i == selected ? "> " : "  ",
+                  label(i));
+    screen->setLine(1 + row, line);
+  }
+}
+
 }  // namespace
 
 void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
@@ -831,31 +993,43 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
     case MenuScreen::kInactive:
       break;  // caller decides what else to show when the menu is closed
 
-    case MenuScreen::kMainMenu: {
-      screen->setLine(0, "== Menu ==");
-      char line[ScreenBuffer::kMaxLineLength + 1];
-      // Scrolls to keep the selection visible once there are more items
-      // than fit below the title line — see kVisibleRows below.
-      constexpr int kVisibleRows = static_cast<int>(ScreenBuffer::kMaxLines) - 1;
-      const int totalItems = static_cast<int>(MainMenuItem::kCount);
-      const int selected = static_cast<int>(menu.selectedMainMenuItem());
-      int windowStart = 0;
-      if (totalItems > kVisibleRows) {
-        windowStart = selected - (kVisibleRows - 1);
-        if (windowStart < 0) windowStart = 0;
-        const int maxStart = totalItems - kVisibleRows;
-        if (windowStart > maxStart) windowStart = maxStart;
-      }
-      for (int row = 0; row < kVisibleRows && windowStart + row < totalItems;
-          ++row) {
-        const int i = windowStart + row;
-        const auto item = static_cast<MainMenuItem>(i);
-        std::snprintf(line, sizeof(line), "%s%s",
-                      i == selected ? "> " : "  ", mainMenuItemLabel(item));
-        screen->setLine(1 + row, line);
-      }
+    case MenuScreen::kMainMenu:
+      renderMenuList(screen, "== Menu ==",
+                     static_cast<int>(MainMenuItem::kCount),
+                     static_cast<int>(menu.selectedMainMenuItem()),
+                     [](int i) {
+                       return mainMenuItemLabel(static_cast<MainMenuItem>(i));
+                     });
       break;
-    }
+
+    case MenuScreen::kDisplayMenu:
+      renderMenuList(screen, "== Display ==",
+                     static_cast<int>(DisplayMenuItem::kCount),
+                     static_cast<int>(menu.selectedDisplayMenuItem()),
+                     [](int i) {
+                       return displayMenuItemLabel(
+                           static_cast<DisplayMenuItem>(i));
+                     });
+      break;
+
+    case MenuScreen::kCalibrationMenu:
+      renderMenuList(screen, "== Calibration ==",
+                     static_cast<int>(CalibrationMenuItem::kCount),
+                     static_cast<int>(menu.selectedCalibrationMenuItem()),
+                     [](int i) {
+                       return calibrationMenuItemLabel(
+                           static_cast<CalibrationMenuItem>(i));
+                     });
+      break;
+
+    case MenuScreen::kTestsMenu:
+      renderMenuList(screen, "== Tests ==",
+                     static_cast<int>(TestsMenuItem::kCount),
+                     static_cast<int>(menu.selectedTestsMenuItem()),
+                     [](int i) {
+                       return testsMenuItemLabel(static_cast<TestsMenuItem>(i));
+                     });
+      break;
 
     case MenuScreen::kSwitchDroidList: {
       screen->setLine(0, "Switch Droid");
@@ -1144,10 +1318,17 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       InputTestScreens::renderMotionTest(menu.motionTest(), screen);
       break;
 
-    case MenuScreen::kFactoryResetConfirm:
-      screen->setLine(0, "Factory Reset?");
-      screen->setLine(1, "Enter = confirm");
-      screen->setLine(2, "Back = cancel");
+    case MenuScreen::kFactoryResetConfirm: {
+      screen->setLine(0, "Factory Reset");
+      screen->setLine(1, "This will factory");
+      screen->setLine(2, "reset this device.");
+      screen->setLine(3, "Are you sure you");
+      screen->setLine(4, "want to do this?");
+      const bool reset =
+          menu.selectedFactoryResetChoice() == FactoryResetChoice::kReset;
+      screen->setLine(6, reset ? "> Reset" : "  Reset");
+      screen->setLine(7, reset ? "  Cancel" : "> Cancel");
       break;
+    }
   }
 }

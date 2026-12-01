@@ -371,6 +371,29 @@ void setup() {
   pinMode(PinAssignment::kXbeeSleepRq, OUTPUT);
   digitalWrite(PinAssignment::kXbeeSleepRq, LOW);
 
+  // Status LED on straight away, so pressing power shows something at
+  // once: the OLED only lights a few seconds later. It shows the color
+  // loop() will (battery gauge, or orange/red for charging/a fault),
+  // from one VSYS reading and the charger's STAT pins, steady until
+  // loop() takes over. Needs the saved LED brightness first.
+  powerConfig = PowerConfigStore::load();
+  // bq25185 STAT1/STAT2: open-drain, external 10kOhm pull-up to 3V3 (see
+  // PCB/v2.x/snips/GPIO_table.md) — plain INPUT, no internal pull needed.
+  pinMode(PinAssignment::kChargeStat1, INPUT);
+  pinMode(PinAssignment::kChargeStat2, INPUT);
+  // Calibrated millivolts, not a raw count: see battery.h.
+  const int bootBatteryPercent = batteryMonitor.percentForPinMillivolts(
+      analogReadMilliVolts(PinAssignment::kVsysSense));
+  const ChargeState bootChargeState = batteryMonitor.chargeStateFor(
+      digitalRead(PinAssignment::kChargeStat1) == HIGH,
+      digitalRead(PinAssignment::kChargeStat2) == HIGH);
+  StatusLedInputs bootLed;
+  bootLed.chargerFault = bootChargeState == ChargeState::kLatchedFault;
+  bootLed.charging = bootChargeState == ChargeState::kCharging;
+  bootLed.batteryPercent = bootBatteryPercent;
+  rgbLed.begin();
+  rgbLed.show(statusColor(statusLedFor(bootLed).state));
+
   // 80 MHz instead of the default 240 MHz. Wi-Fi and Bluetooth are never
   // started, and nothing here is compute-bound: the SPI, I2C, RMT and USB
   // peripherals run from the 80 MHz APB clock either way, so only the CPU
@@ -383,21 +406,17 @@ void setup() {
   // Bring-up aid: this board has no external USB-UART bridge chip (see
   // PCB/v2.x/snips/GPIO_table.md) — Serial goes over the
   // ESP32-S3's native USB-CDC peripheral, which has to fully
-  // re-enumerate with the host after every reset. That consistently
-  // takes longer than this firmware needs to reach its early boot
-  // prints, so they were getting lost even with a monitor already open
-  // and waiting -- 2000ms wasn't long enough to reliably cover a real
-  // dev machine's reconnect time (observed several seconds on one
-  // laptop). HWCDC's bool operator reflects the real host-connection
-  // state, not just whether begin() was called.
+  // re-enumerate with the host after every reset, so the earliest boot
+  // prints can be lost before a monitor reconnects. HWCDC's bool operator
+  // reflects the real host-connection state, not just whether begin()
+  // was called.
   //
-  // TODO(bring-up): this wait fires on every boot with no host attached
-  // too -- i.e. every real-world power-on once this ships, not just
-  // during debugging. 5s of dead time before the splash even shows up
-  // is fine for now but not acceptable in the field; shorten this back
-  // down (or make it conditional on something cheap to detect, like a
-  // held button) before this goes to an actual user.
-  constexpr unsigned long kSerialWaitMs = 5000;
+  // Kept to about a second: the wait also runs on every power-on with no
+  // computer attached, where it only delays the boot screen. It was 5 s,
+  // which covered a slow laptop's reconnect (several seconds were seen on
+  // one). At 1 s a slow host can miss the first boot lines (the build and
+  // reset reason); everything after reconnecting still prints.
+  constexpr unsigned long kSerialWaitMs = 1000;
   const unsigned long serialWaitStartMs = millis();
   while (!Serial && millis() - serialWaitStartMs < kSerialWaitMs) {
     delay(10);
@@ -417,10 +436,6 @@ void setup() {
   // low_battery.h): unlike the running-countdown case, no session has
   // started yet, so there's nothing to gracefully wind down.
   {
-    const int vsysPinMillivoltsAtBoot =
-        analogReadMilliVolts(PinAssignment::kVsysSense);
-    const int bootBatteryPercent =
-        batteryMonitor.percentForPinMillivolts(vsysPinMillivoltsAtBoot);
     if (bootBatteryPercent <= BatteryThresholds::kCriticalPercent) {
       Serial.println("Battery critical at boot -- powering off.");
       if (oledDisplay.begin()) {
@@ -453,11 +468,6 @@ void setup() {
     pinMode(Buttons::kPins[i], INPUT_PULLUP);
   }
 
-  // bq25185 STAT1/STAT2: open-drain, external 10kOhm pull-up to 3V3 (see
-  // PCB/v2.x/snips/GPIO_table.md) — plain INPUT, no internal pull needed.
-  pinMode(PinAssignment::kChargeStat1, INPUT);
-  pinMode(PinAssignment::kChargeStat2, INPUT);
-
   // Restores any previously-run trigger/stick calibration; defaults to an
   // uncalibrated full ADC range if none has been saved yet.
   calibrationData = CalibrationStore::load();
@@ -473,10 +483,9 @@ void setup() {
   statusLayout = DisplayLayoutStore::load();
   menuController.setStatusLayout(&statusLayout);
 
-  // Restores any previously-saved power management settings; defaults to
-  // every idle stage on Never (no behavior change) if none has been saved
-  // yet.
-  powerConfig = PowerConfigStore::load();
+  // Previously-saved power management settings (loaded at the top of
+  // setup(), for the LED brightness); every idle stage defaults to Never
+  // (no behavior change) if none has been saved yet.
   powerManager.setConfig(powerConfig);
   menuController.setPowerConfig(&powerConfig);
 
@@ -552,22 +561,6 @@ void setup() {
   } else {
     Serial.println("OLED not found at boot.");
   }
-
-  // Bring-up check per PCB/v2.x/snips/README.md's recommended order: cycle through
-  // every status color once to prove RMT output on the real LED. Real
-  // state takes over once loop() starts running (see the once-a-second
-  // block below).
-  rgbLed.begin();
-  const SystemState bringUpSequence[] = {
-      SystemState::kBooting, SystemState::kConnected,
-      SystemState::kDisconnected, SystemState::kCharging,
-      SystemState::kError,
-  };
-  for (SystemState state : bringUpSequence) {
-    rgbLed.show(statusColor(state));
-    delay(300);
-  }
-  rgbLed.show(statusColor(SystemState::kDisconnected));
 
   // Reboots the board if loop() stops returning for 5 s (the task
   // watchdog's timeout and panic setting come from the Arduino core's
@@ -984,24 +977,20 @@ void loop() {
       signalKnown = true;
     }
 
-    SystemState ledState;
-    if (chargeState == ChargeState::kLatchedFault) {
-      ledState = SystemState::kError;
-    } else if (chargeState == ChargeState::kCharging) {
-      ledState = SystemState::kCharging;
-    } else if (droidConnected(now)) {
-      ledState = SystemState::kConnected;
-    } else {
-      ledState = SystemState::kDisconnected;
-    }
-    // Blinks the status LED in lockstep with the on-screen battery
-    // indicator (see low_battery.h) rather than showing its normal
-    // color solidly — already suppressed while charging internally.
-    const bool blinkLedOff =
-        (lowBatteryMonitor.isWarning() ||
-         lowBatteryMonitor.isInShutdownCountdown()) &&
-        !lowBatteryMonitor.blinkOn();
-    rgbLed.show(blinkLedOff ? RgbColor{0, 0, 0} : statusColor(ledState));
+    // Battery color, blinking while no droid is connected or the battery
+    // is low (see status_led.h). Every blink uses the low-battery
+    // monitor's phase, so the LED flashes in step with the on-screen
+    // battery indicator.
+    StatusLedInputs ledInputs;
+    ledInputs.chargerFault = chargeState == ChargeState::kLatchedFault;
+    ledInputs.charging = chargeState == ChargeState::kCharging;
+    ledInputs.droidConnected = droidConnected(now);
+    ledInputs.batteryPercent = batteryPercent;
+    ledInputs.lowBatteryAlert = lowBatteryMonitor.isWarning() ||
+                                lowBatteryMonitor.isInShutdownCountdown();
+    const StatusLedShow led = statusLedFor(ledInputs);
+    const bool ledOff = led.blinking && !lowBatteryMonitor.blinkOn();
+    rgbLed.show(ledOff ? RgbColor{0, 0, 0} : statusColor(led.state));
 
     // A charging fault takes over the operating screen (but not active
     // menu navigation) for as long as it persists — this checks once a

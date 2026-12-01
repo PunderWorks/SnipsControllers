@@ -18,6 +18,10 @@
 enum class MenuScreen {
   kInactive,
   kMainMenu,
+  // Submenus of the main menu: lists of leaf screens, like kMainMenu.
+  kDisplayMenu,
+  kCalibrationMenu,
+  kTestsMenu,
   kSwitchDroidList,
   kSwitchDroidResult,
   kManageDroidsList,
@@ -41,21 +45,50 @@ enum class MenuScreen {
   kFactoryResetConfirm,
 };
 
+// The main menu, in display order. kDisplay, kCalibration and kTests open
+// submenus; the rest open their screen directly.
 enum class MainMenuItem {
   kSwitchDroid = 0,
   kManageDroids,
-  kCalibrateStick,
-  kStickDeadzone,
-  kCalibrateTrigger,
-  kDisplayConfig,
-  kBrightness,
-  kPowerConfig,
   kDeviceInfo,
-  kButtonTest,
+  kPowerConfig,
+  kDisplay,
+  kCalibration,
+  kTests,
+  kFactoryReset,
+  kCount,
+};
+
+// The Display submenu.
+enum class DisplayMenuItem {
+  kBrightness = 0,
+  kConfiguration,  // the status screen layout (kDisplayConfig)
+  kCount,
+};
+
+// The Calibration submenu.
+enum class CalibrationMenuItem {
+  kStickCalibration = 0,
+  kStickDeadzone,
+  kTriggerCalibration,
+  kCount,
+};
+
+// The Tests submenu.
+enum class TestsMenuItem {
+  kButtonTest = 0,
   kStickTest,
   kTriggerTest,
   kMotionTest,
-  kFactoryReset,
+  kCount,
+};
+
+// The two choices on the Factory Reset confirmation screen. Up/Down move
+// between them, Enter acts on the selected one, Back cancels. Cancel is
+// selected when the screen opens, so a stray Enter can't wipe the device.
+enum class FactoryResetChoice {
+  kReset = 0,
+  kCancel,
   kCount,
 };
 
@@ -88,6 +121,14 @@ enum class BrightnessRow {
 };
 
 const char *mainMenuItemLabel(MainMenuItem item);
+const char *displayMenuItemLabel(DisplayMenuItem item);
+const char *calibrationMenuItemLabel(CalibrationMenuItem item);
+const char *testsMenuItemLabel(TestsMenuItem item);
+
+// The list a screen returns to on Back (and on finishing, for screens
+// that finish on their own): a submenu for the screens inside one, the
+// main menu for the rest, kInactive for the main menu itself.
+MenuScreen parentMenuScreen(MenuScreen screen);
 
 // True for screens that show live readings (Stick/Trigger/Motion Test),
 // which SnipsController.ino redraws on a timer instead of only on input.
@@ -97,6 +138,18 @@ class MenuController {
  public:
   MenuScreen currentScreen() const { return screen_; }
   MainMenuItem selectedMainMenuItem() const;
+  DisplayMenuItem selectedDisplayMenuItem() const {
+    return static_cast<DisplayMenuItem>(displayMenuIndex_);
+  }
+  CalibrationMenuItem selectedCalibrationMenuItem() const {
+    return static_cast<CalibrationMenuItem>(calibrationMenuIndex_);
+  }
+  TestsMenuItem selectedTestsMenuItem() const {
+    return static_cast<TestsMenuItem>(testsMenuIndex_);
+  }
+  FactoryResetChoice selectedFactoryResetChoice() const {
+    return static_cast<FactoryResetChoice>(factoryResetChoiceIndex_);
+  }
 
   // Held-combo detection to open the menu from kInactive — call every
   // loop tick with the current debounced state of the two buttons this
@@ -287,6 +340,10 @@ class MenuController {
 
   void open();
   void enterMainMenuItem(MainMenuItem item);
+  void enterDisplayMenuItem(DisplayMenuItem item);
+  void enterCalibrationMenuItem(CalibrationMenuItem item);
+  void enterTestsMenuItem(TestsMenuItem item);
+  void confirmFactoryReset();
   void startLinkKeyEntry(bool editing);
   void finishLinkKeyEntry();
   void onDroidOptionsEnter();
@@ -296,6 +353,13 @@ class MenuController {
 
   MenuScreen screen_ = MenuScreen::kInactive;
   int mainMenuIndex_ = 0;
+  // Each submenu keeps its selection while one of its screens is open, so
+  // Back lands on the item you came from. Entering the submenu from the
+  // main menu starts it at the top.
+  int displayMenuIndex_ = 0;
+  int calibrationMenuIndex_ = 0;
+  int testsMenuIndex_ = 0;
+  int factoryResetChoiceIndex_ = static_cast<int>(FactoryResetChoice::kCancel);
 
   bool comboHeld_ = false;
   unsigned long comboStartMs_ = 0;

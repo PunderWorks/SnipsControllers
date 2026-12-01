@@ -117,7 +117,7 @@ Recommended bringup order:
 2. Flash `pio run -t upload` over USB with no button held, with SW_BOOT1 held at power-on if the chip does not enumerate. The serial monitor's first line should read `Snips Controller V2, firmware <commit>, reset: <reason>`, and with no carrier, `XBee carrier not found (CTS high)`. Confirm `PWR_HOLD` reads high.
 3. Time the shortest press that stays on, at 3.3 V and 4.2 V. The simulation gives under 0.4 s at worst, so a 1 s press is well clear. Run a USB upload with no button held, then type `hang` into the serial monitor: the board should reboot within about 5 s and log `reset: task watchdog`. Power off at least 20 times, on USB and on battery, and scope `PWR_EN` and `PWR_LATCH_G`: the board must stay off every time, since the simulation's margin has not been measured.
 4. OLED and ICM-42670-P on I2C.
-5. SK6812 RGB LED.
+5. SK6812 RGB LED: it lights as soon as the power latch holds, in the battery colour (green, yellow or red), or orange while charging on USB.
 6. Buttons, using the pin table.
 7. Charge status on STAT1 and STAT2, and VSYS sense.
 8. DRV5055 and thumbstick on the ADC. Sweep the stick and the trigger together to measure how much each moves the other.
