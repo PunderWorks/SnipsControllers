@@ -9,6 +9,15 @@ void idle() { yield(); }
 
 XbeeControl::XbeeControl() : api_(&link_, clockMs, idle) {}
 
+bool XbeeControl::logged(bool ok) {
+  if (!ok) {
+    char text[40];
+    api_.describeLastFailure(text, sizeof(text));
+    if (text[0] != '\0') Serial.printf("XBee %s\n", text);
+  }
+  return ok;
+}
+
 namespace {
 
 int hexNibble(char c) {
@@ -46,7 +55,8 @@ bool XbeeControl::leaveNetwork() {
   // "NR0": local network reset — forces the module to leave its current
   // network and search again per its (about-to-change) ID setting.
   uint8_t value[] = {0};
-  return api_.sendAtCommand("NR", value, sizeof(value), nullptr, 0, nullptr);
+  return logged(
+      api_.sendAtCommand("NR", value, sizeof(value), nullptr, 0, nullptr));
 }
 
 bool XbeeControl::setEncryption(bool enabled, const char *linkKeyHex) {
@@ -54,13 +64,14 @@ bool XbeeControl::setEncryption(bool enabled, const char *linkKeyHex) {
   // must match the droid's coordinator (write-only on the module). The
   // network key itself comes from the coordinator during the join.
   const uint8_t ee[] = {static_cast<uint8_t>(enabled ? 1 : 0)};
-  if (!api_.sendAtCommand("EE", ee, sizeof(ee), nullptr, 0, nullptr)) {
+  if (!logged(api_.sendAtCommand("EE", ee, sizeof(ee), nullptr, 0, nullptr))) {
     return false;
   }
   if (!enabled) return true;
   uint8_t key[16];
   if (!hexStringToBytes(linkKeyHex, key, sizeof(key))) return false;
-  return api_.sendAtCommand("KY", key, sizeof(key), nullptr, 0, nullptr);
+  return logged(
+      api_.sendAtCommand("KY", key, sizeof(key), nullptr, 0, nullptr));
 }
 
 bool XbeeControl::setPanId(const char *panId) {
@@ -68,22 +79,22 @@ bool XbeeControl::setPanId(const char *panId) {
   if (!hexStringToBytes(panId, panIdBytes, sizeof(panIdBytes))) {
     return false;
   }
-  if (!api_.sendAtCommand("ID", panIdBytes, sizeof(panIdBytes), nullptr, 0,
-                          nullptr)) {
+  if (!logged(api_.sendAtCommand("ID", panIdBytes, sizeof(panIdBytes),
+                                 nullptr, 0, nullptr))) {
     return false;
   }
   // "WR": commit to the module's own flash. Once written, the module
   // remembers this PAN ID across power cycles on its own — nothing needs
   // to re-apply it at boot, and it never changes again until this method
   // is called again for a different droid.
-  return api_.sendAtCommand("WR", nullptr, 0, nullptr, 0, nullptr);
+  return logged(api_.sendAtCommand("WR", nullptr, 0, nullptr, 0, nullptr));
 }
 
 bool XbeeControl::rejoinNetwork() {
   // "AC": apply pending parameter changes now, triggering the module to
   // act on the new ID and (re)associate rather than waiting for its next
   // natural re-read of that setting.
-  return api_.sendAtCommand("AC", nullptr, 0, nullptr, 0, nullptr);
+  return logged(api_.sendAtCommand("AC", nullptr, 0, nullptr, 0, nullptr));
 }
 
 bool XbeeControl::queryByteParameter(const char *command,
@@ -139,6 +150,13 @@ bool XbeeControl::queryPanId(char *outHex, size_t outHexCapacity) {
   }
   bytesToHexString(value, sizeof(value), outHex);
   return true;
+}
+
+bool XbeeControl::queryRaw(const char *command, uint8_t *outValue,
+                           uint8_t capacity, uint8_t *outLength,
+                           unsigned long timeoutMs) {
+  return api_.sendAtCommand(command, nullptr, 0, outValue, capacity,
+                            outLength, timeoutMs);
 }
 
 bool XbeeControl::queryLocalRssiDbm(int *outDbm) {

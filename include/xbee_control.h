@@ -54,6 +54,18 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   // Returns false on query failure, leaving outDbm untouched.
   bool queryLocalRssiDbm(int *outDbm);
 
+  // Reads any AT parameter's raw value, for the `xbee` serial command's
+  // status dump. Returns false on query failure.
+  bool queryRaw(const char *command, uint8_t *outValue, uint8_t capacity,
+                uint8_t *outLength, unsigned long timeoutMs = 200);
+
+  // Whether an XBee answered at boot (see XbeeUart::begin()), and why the
+  // last AT command failed (XbeeApi::describeLastFailure()).
+  bool present() const { return link_.present(); }
+  void describeLastFailure(char *out, size_t capacity) const {
+    api_.describeLastFailure(out, capacity);
+  }
+
   // Passthroughs to the API over the owned link — see xbee_api.h.
   // XbeeControl is kept as the single facade over the one physical XBee
   // connection rather than SnipsController.ino owning a second one.
@@ -67,6 +79,10 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   }
 
  private:
+  // Logs why an AT command in the droid switch failed (see
+  // XbeeApi::describeLastFailure()) and passes the result through.
+  bool logged(bool ok);
+
   XbeeUart link_;
   XbeeApi api_;
 };

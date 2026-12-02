@@ -14,6 +14,13 @@ enum class SerialCommand {
   // millivolts, VSYS volts) and the battery percent, to check the reading
   // against a multimeter.
   kBattery,
+  // "debug": toggle bring-up logging: the once-a-second telemetry
+  // (battery, trigger, stick, IMU, power state), button presses, activity,
+  // power-state changes and each downlink packet. Off after every boot.
+  kDebug,
+  // "xbee": print the XBee's join state (AI, with its meaning), PAN IDs,
+  // channel, network address and encryption setting.
+  kXbee,
 };
 
 class SerialCommandReader {

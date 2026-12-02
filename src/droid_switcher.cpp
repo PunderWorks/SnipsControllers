@@ -16,9 +16,12 @@ DroidSwitchResult DroidSwitcher::switchTo(const DroidEntry &droid,
   if (droid.encrypted && !LinkKey::normalize(droid.linkKey, fullKey)) {
     return DroidSwitchResult::kInvalidLinkKey;
   }
-  if (!transport->leaveNetwork()) {
-    return DroidSwitchResult::kLeaveFailed;
-  }
+  // Best effort: a controller that isn't on any droid's network yet (its
+  // first connection, or after a factory reset) has nothing to leave, and
+  // the XBee can refuse NR then. Setting the new PAN ID and applying it
+  // moves the radio either way, and if the XBee really isn't answering,
+  // the next step fails and says so.
+  transport->leaveNetwork();
   if (!transport->setEncryption(droid.encrypted, fullKey)) {
     return DroidSwitchResult::kSetEncryptionFailed;
   }

@@ -36,6 +36,7 @@
 #include "status_led.h"
 #include "status_screen.h"
 #include "xbee_control.h"
+#include "xbee_status.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
 // subsystem files under src/ + include/; this file just owns real
@@ -69,6 +70,11 @@ PowerManager powerManager;
 PowerConfig powerConfig;
 PowerState previousPowerState;
 bool xbeeSleepRequested = false;
+// Bring-up logging, off after every boot; the `debug` serial command
+// toggles it: the once-a-second telemetry, button presses, activity,
+// power-state changes and each downlink packet. Saves, shutdowns and
+// failures always print.
+bool debugLogEnabled = false;
 LowBatteryMonitor lowBatteryMonitor;
 SerialCommandReader serialCommandReader;
 bool wasInLowBatteryCountdown = false;
@@ -340,12 +346,65 @@ void printBatteryReading() {
       batteryLevelFilter.percent());
 }
 
+// "xbee" command: why a droid shows "Searching...". AI says whether the
+// radio joined and, if not, why (see xbee_status.h); CH 0 and MY FFFE also
+// mean not joined. ID is the PAN this controller is set to, OP the one it's
+// actually on.
+void printXbeeHex(const char *command) {
+  uint8_t value[8];
+  uint8_t length = 0;
+  Serial.printf(" %s ", command);
+  if (!xbeeControl.queryRaw(command, value, sizeof(value), &length)) {
+    Serial.print("?");
+    return;
+  }
+  for (uint8_t i = 0; i < length; ++i) Serial.printf("%02X", value[i]);
+}
+
+void printXbeeStatus() {
+  // The carrier's own status lines, read live: ON/SLEEP is high while the
+  // XBee is awake, CTS low while it's ready to take bytes. SLEEP_RQ is our
+  // output (low = stay awake), reported as last driven.
+  Serial.printf("XBee pins: ON/SLEEP %s, CTS %s, SLEEP_RQ %s\n",
+                digitalRead(PinAssignment::kXbeeOnSleep) == HIGH ? "high (awake)"
+                                                                 : "low (asleep)",
+                digitalRead(PinAssignment::kXbeeCts) == LOW ? "low (ready)"
+                                                            : "high (not ready)",
+                xbeeSleepRequested ? "high" : "low");
+  uint8_t ai = 0;
+  uint8_t length = 0;
+  // A full second, well past any AT reply, so a slow answer still shows.
+  if (!xbeeControl.queryRaw("AI", &ai, 1, &length, 1000) || length != 1) {
+    char reason[40];
+    xbeeControl.describeLastFailure(reason, sizeof(reason));
+    Serial.printf("XBee: no answer (%s). Found at boot: %s. Sleep requested: "
+                  "%s.\n",
+                  reason[0] != '\0' ? reason : "unexpected reply length",
+                  xbeeControl.present() ? "yes" : "no",
+                  xbeeSleepRequested ? "yes" : "no");
+    return;
+  }
+  Serial.printf("XBee AI %02X: %s\n", ai, XbeeStatus::associationText(ai));
+  Serial.print("XBee");
+  printXbeeHex("ID");
+  printXbeeHex("OP");
+  printXbeeHex("CH");
+  printXbeeHex("MY");
+  printXbeeHex("EE");
+  Serial.println();
+}
+
 // Bring-up commands from the serial monitor (see serial_command.h).
 void handleSerialCommands() {
   while (Serial.available() > 0) {
     const SerialCommand command =
         serialCommandReader.feed(static_cast<char>(Serial.read()));
     if (command == SerialCommand::kBattery) printBatteryReading();
+    if (command == SerialCommand::kXbee) printXbeeStatus();
+    if (command == SerialCommand::kDebug) {
+      debugLogEnabled = !debugLogEnabled;
+      Serial.println(debugLogEnabled ? "Debug log on." : "Debug log off.");
+    }
     if (command == SerialCommand::kHang) {
       Serial.println("Hanging: the watchdog should reboot the board in 5 s.");
       while (true) {
@@ -615,8 +674,10 @@ void loop() {
     justPressed[i] = pressed && !lastReportedPressed[i];
     if (pressed != lastReportedPressed[i]) {
       lastReportedPressed[i] = pressed;
-      Serial.print(Buttons::name(i));
-      Serial.println(pressed ? " pressed" : " released");
+      if (debugLogEnabled) {
+        Serial.print(Buttons::name(i));
+        Serial.println(pressed ? " pressed" : " released");
+      }
     }
   }
 
@@ -808,8 +869,8 @@ void loop() {
   powerManager.update(activeSources != 0, now);
 
   // Logged on each source's rising edge only, so a held input prints
-  // once rather than every tick.
-  if (activityDetector.newlyActiveSources() != 0) {
+  // once rather than every tick. Behind `debug`, like the button lines.
+  if (debugLogEnabled && activityDetector.newlyActiveSources() != 0) {
     char sourcesText[40];
     describeActivitySources(activityDetector.newlyActiveSources(),
                             sourcesText, sizeof(sourcesText));
@@ -819,8 +880,10 @@ void loop() {
 
   const PowerState currentPowerState = powerManager.currentState();
   if (currentPowerState != previousPowerState) {
-    Serial.print("Power state: ");
-    Serial.println(powerStateName(currentPowerState));
+    if (debugLogEnabled) {
+      Serial.print("Power state: ");
+      Serial.println(powerStateName(currentPowerState));
+    }
     applyPowerState(currentPowerState);
     previousPowerState = currentPowerState;
   }
@@ -933,7 +996,7 @@ void loop() {
       lastDownlinkMs = now;
       applyDownlink(downlink, &statusData);
       sequenceBanner.update(downlink, now);
-      Serial.println("Downlink packet received.");
+      if (debugLogEnabled) Serial.println("Downlink packet received.");
     }
   }
 
@@ -1006,46 +1069,50 @@ void loop() {
       showText(faultScreen);
     }
 
-    Serial.print("Battery ");
-    Serial.print(batteryPercent);
-    Serial.print("% (");
-    Serial.print(chargeStateName(chargeState));
-    Serial.print("), USB ");
-    Serial.println(usbPowerName(usbPower));
-    Serial.print("Trigger ");
-    Serial.print(triggerPercent);
-    Serial.println("%");
-    Serial.print("Stick X ");
-    Serial.print(stickXPercent);
-    Serial.print(" Y ");
-    Serial.println(stickYPercent);
-    // Bench check for the IMU mounting in imu.h: raising the stick end
-    // should read pitch +, the right edge roll +, and turning
-    // counterclockwise on a table rate Z +.
-    if (lastImuUplink.imuFlags != 0) {
-      Serial.print("IMU pitch ");
-      Serial.print(lastImuUplink.pitchDeg);
-      Serial.print(" roll ");
-      Serial.print(lastImuUplink.rollDeg);
-      Serial.print(" rate X ");
-      Serial.print(lastImuUplink.rateDeciDps[0] / 10.0f, 1);
+    // Telemetry for bring-up, off unless the `debug` serial command turned
+    // it on: a line set every second otherwise buries everything else.
+    if (debugLogEnabled) {
+      Serial.print("Battery ");
+      Serial.print(batteryPercent);
+      Serial.print("% (");
+      Serial.print(chargeStateName(chargeState));
+      Serial.print("), USB ");
+      Serial.println(usbPowerName(usbPower));
+      Serial.print("Trigger ");
+      Serial.print(triggerPercent);
+      Serial.println("%");
+      Serial.print("Stick X ");
+      Serial.print(stickXPercent);
       Serial.print(" Y ");
-      Serial.print(lastImuUplink.rateDeciDps[1] / 10.0f, 1);
-      Serial.print(" Z ");
-      Serial.println(lastImuUplink.rateDeciDps[2] / 10.0f, 1);
-    }
+      Serial.println(stickYPercent);
+      // Bench check for the IMU mounting in imu.h: raising the stick end
+      // should read pitch +, the right edge roll +, and turning
+      // counterclockwise on a table rate Z +.
+      if (lastImuUplink.imuFlags != 0) {
+        Serial.print("IMU pitch ");
+        Serial.print(lastImuUplink.pitchDeg);
+        Serial.print(" roll ");
+        Serial.print(lastImuUplink.rollDeg);
+        Serial.print(" rate X ");
+        Serial.print(lastImuUplink.rateDeciDps[0] / 10.0f, 1);
+        Serial.print(" Y ");
+        Serial.print(lastImuUplink.rateDeciDps[1] / 10.0f, 1);
+        Serial.print(" Z ");
+        Serial.println(lastImuUplink.rateDeciDps[2] / 10.0f, 1);
+      }
 
-    // What low-power mode sees right now — the "Activity:" lines above
-    // only print on a rising edge, so an input stuck active shows up
-    // only here.
-    char activeText[40];
-    describeActivitySources(activeSources, activeText, sizeof(activeText));
-    Serial.print("Power ");
-    Serial.print(powerStateName(currentPowerState));
-    Serial.print(", idle ");
-    Serial.print(powerManager.idleMs(now) / 1000);
-    Serial.print("s, active: ");
-    Serial.println(activeText);
+      // What low-power mode sees right now — the "Activity:" lines above
+      // only print on a rising edge, so an input stuck active shows up
+      // only here.
+      char activeText[40];
+      describeActivitySources(activeSources, activeText, sizeof(activeText));
+      Serial.print("Power ");
+      Serial.print(powerStateName(currentPowerState));
+      Serial.print(", idle ");
+      Serial.print(powerManager.idleMs(now) / 1000);
+      Serial.print("s, active: ");
+      Serial.println(activeText);
+    }
   }
 
   // Low battery countdown takes over the display unconditionally, as the

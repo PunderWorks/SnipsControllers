@@ -1,5 +1,7 @@
 #include "xbee_api.h"
 
+#include <cstdio>
+
 #include "xbee_frame.h"
 
 bool XbeeApi::sendAtCommand(const char *atCmd, const uint8_t *value,
@@ -7,9 +9,14 @@ bool XbeeApi::sendAtCommand(const char *atCmd, const uint8_t *value,
                             uint8_t outValueCapacity,
                             uint8_t *outValueLength,
                             unsigned long timeoutMs) {
+  lastCommand_[0] = atCmd != nullptr ? atCmd[0] : '?';
+  lastCommand_[1] = atCmd != nullptr ? atCmd[1] : '?';
+  lastCommand_[2] = '\0';
+  lastErrorStatus_ = 0;
+
   // No module: fail now. Waiting out the timeout here would stall loop()
   // for 200 ms on every once-a-second RSSI query.
-  if (!link_->ready()) return false;
+  if (!link_->ready()) return fail(AtFailure::kNotReady);
 
   constexpr uint8_t kFrameId = 0x01;
   uint8_t requestFrame[64];
@@ -17,7 +24,7 @@ bool XbeeApi::sendAtCommand(const char *atCmd, const uint8_t *value,
       requestFrame, sizeof(requestFrame), kFrameId, atCmd, value,
       valueLength);
   if (requestLength == 0) {
-    return false;
+    return fail(AtFailure::kBuildFailed);
   }
   link_->writeFrame(requestFrame, requestLength);
 
@@ -40,11 +47,15 @@ bool XbeeApi::sendAtCommand(const char *atCmd, const uint8_t *value,
             responseFrame, static_cast<uint16_t>(length), &response)) {
       continue;  // some other frame type was queued — not our response
     }
-    if (response.frameId != kFrameId) {
+    // A reply to some other command (one that timed out earlier) shares
+    // the frame ID: skip it and keep waiting for ours.
+    if (response.frameId != kFrameId || response.atCmd[0] != atCmd[0] ||
+        response.atCmd[1] != atCmd[1]) {
       continue;
     }
     if (response.status != XbeeFrame::AtCommandStatus::kOk) {
-      return false;
+      lastErrorStatus_ = static_cast<uint8_t>(response.status);
+      return fail(AtFailure::kErrorStatus);
     }
 
     const uint8_t copyLength = response.valueLength < outValueCapacity
@@ -56,9 +67,37 @@ bool XbeeApi::sendAtCommand(const char *atCmd, const uint8_t *value,
     if (outValueLength != nullptr) {
       *outValueLength = copyLength;
     }
+    lastFailure_ = AtFailure::kNone;
     return true;
   }
-  return false;  // timed out
+  return fail(AtFailure::kTimeout);
+}
+
+bool XbeeApi::fail(AtFailure failure) {
+  lastFailure_ = failure;
+  return false;
+}
+
+void XbeeApi::describeLastFailure(char *out, size_t capacity) const {
+  if (out == nullptr || capacity == 0) return;
+  switch (lastFailure_) {
+    case AtFailure::kNone:
+      std::snprintf(out, capacity, "%s", "");
+      break;
+    case AtFailure::kNotReady:
+      std::snprintf(out, capacity, "%s: XBee not ready", lastCommand_);
+      break;
+    case AtFailure::kBuildFailed:
+      std::snprintf(out, capacity, "%s: request too long", lastCommand_);
+      break;
+    case AtFailure::kErrorStatus:
+      std::snprintf(out, capacity, "%s: error status %u", lastCommand_,
+                    static_cast<unsigned>(lastErrorStatus_));
+      break;
+    case AtFailure::kTimeout:
+      std::snprintf(out, capacity, "%s: timed out", lastCommand_);
+      break;
+  }
 }
 
 void XbeeApi::sendPacket(const uint8_t *payload, uint16_t payloadLength) {
