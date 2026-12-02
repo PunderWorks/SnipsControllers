@@ -25,6 +25,7 @@
 #include "packet.h"
 #include "pin_assignment.h"
 #include "power_config_store.h"
+#include "power_button_gestures.h"
 #include "power_latch.h"
 #include "power_management.h"
 #include "rgb_led.h"
@@ -47,6 +48,8 @@
 namespace {
 
 PowerOffDetector powerOffDetector;
+// Power button double press: opens and closes the menu.
+PowerButtonDoublePress powerButtonDoublePress;
 ButtonPanel buttonPanel;
 OledDisplay oledDisplay;
 RgbLed rgbLed;
@@ -694,14 +697,13 @@ void loop() {
     }
   }
 
-  // On-device menu: Left Up+Down held together opens it; once open, Left
-  // Up/Down scroll, Stick Click confirms, Bumper backs out, and Macro1
+  // On-device menu: a double press of the power button opens it and
+  // closes it again from any screen (power_button_gestures.h); once open,
+  // Left Up/Down scroll, Stick Click confirms, Bumper backs out, and Macro1
   // confirms calibration and finishes text entry. While the menu is open
   // the uplink carries no control input at all (see uplinkControlGate
   // below), so menu use never reaches the droid.
-  menuController.updateOpenCombo(buttonPanel.isPressed(Buttons::kLeftUp),
-                                 buttonPanel.isPressed(Buttons::kLeftDown),
-                                 now);
+  //
   // True if anything below actually calls a MenuController mutator this
   // tick — the only reliable way to know the active screen's content may
   // have changed. currentScreen()/selectedMainMenuItem() alone miss any
@@ -710,6 +712,11 @@ void loop() {
   // Config value cycling, Stick Deadzone's value, ...); this and
   // menuStateChanged below both feed the redraw decision that follows.
   bool menuInputHandled = false;
+
+  if (powerButtonDoublePress.update(powerButtonHeld, now)) {
+    menuController.toggle();
+    menuInputHandled = true;
+  }
 
   const bool stickNavFired =
       menuController.tick(rawStickX, rawStickY, stickXPercent, stickYPercent);
@@ -809,8 +816,7 @@ void loop() {
   // Only touch the display when something actually changed — a full
   // redraw every tick would be needless I2C traffic for static text.
   // currentScreen()/selectedMainMenuItem() catch entering a new screen
-  // (including the menu-open transition, which isn't tied to a button
-  // edge — see updateOpenCombo()); menuInputHandled catches everything
+  // (including the menu opening and closing); menuInputHandled catches everything
   // else that can change a screen's content without changing screens
   // (list scrolling, text-entry letters, calibration progress, Display/
   // Power Config/Stick Deadzone values, Button Test's last-pressed

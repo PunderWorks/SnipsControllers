@@ -12,7 +12,7 @@
 
 // Pure on-device menu state machine. Knows nothing about real buttons or
 // the display — SnipsController.ino translates physical button edges into
-// the nav calls below (and detects the open combo via updateOpenCombo()),
+// the nav calls below (and the power button's double press into toggle()),
 // and renderMenuScreen() turns the current state into a ScreenBuffer for
 // the (already-existing, hardware-touching) OledDisplay to draw.
 enum class MenuScreen {
@@ -151,11 +151,11 @@ class MenuController {
     return static_cast<FactoryResetChoice>(factoryResetChoiceIndex_);
   }
 
-  // Held-combo detection to open the menu from kInactive — call every
-  // loop tick with the current debounced state of the two buttons this
-  // controller uses to enter the menu, regardless of currentScreen().
-  void updateOpenCombo(bool comboButtonAPressed, bool comboButtonBPressed,
-                       unsigned long nowMs);
+  // The power button's double press (power_button_gestures.h): opens the
+  // main menu from kInactive, or closes the menu from any screen. Closing
+  // backs out one screen at a time, as Bumper would, so each screen's own
+  // Back handling (e.g. discarding a calibration in progress) still runs.
+  void toggle();
 
   // Discrete nav events — call at most once per tick, only on a fresh
   // button-press edge (not while held). Meaning depends on the current
@@ -343,8 +343,6 @@ class MenuController {
   bool consumeStickDeadzoneChanged();
 
  private:
-  static constexpr unsigned long kOpenComboHoldMs = 1000;
-
   void open();
   void enterMainMenuItem(MainMenuItem item);
   void enterDisplayMenuItem(DisplayMenuItem item);
@@ -369,9 +367,6 @@ class MenuController {
   int calibrationMenuIndex_ = 0;
   int testsMenuIndex_ = 0;
   int factoryResetChoiceIndex_ = static_cast<int>(FactoryResetChoice::kCancel);
-
-  bool comboHeld_ = false;
-  unsigned long comboStartMs_ = 0;
 
   TriggerCalibrationFlow triggerFlow_;
   StickCalibrationFlow stickFlow_;

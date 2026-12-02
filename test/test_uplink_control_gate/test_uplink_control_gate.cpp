@@ -8,10 +8,9 @@ void tearDown(void) {}
 
 namespace {
 
-// Every button but Left Down (Left Up + Left Down is the menu's open
-// combo, which has its own tests below).
-constexpr uint16_t kFullButtons =
-    static_cast<uint16_t>(0x0FFF & ~(1u << Buttons::kLeftDown));
+// Every button, Left Up + Left Down included: they're ordinary buttons
+// to the droid, not a menu combo.
+constexpr uint16_t kFullButtons = 0x0FFF;
 
 // Every control input active, plus battery and charge state.
 UplinkPacket fullInput() {
@@ -173,60 +172,15 @@ void test_at_rest_thresholds() {
   TEST_ASSERT_FALSE(gate.atRest(packet));
 }
 
-namespace {
-
-constexpr uint16_t kLeftUpBit = 1u << Buttons::kLeftUp;
-constexpr uint16_t kLeftDownBit = 1u << Buttons::kLeftDown;
-constexpr uint16_t kMacro2Bit = 1u << Buttons::kMacro2;
-
-uint16_t sendButtons(UplinkControlGate *gate, uint16_t mask) {
+// Left Up + Left Down together used to open the menu and was held back
+// from the droid; the power button opens it now, so both go out.
+void test_left_up_and_down_together_pass_through() {
+  UplinkControlGate gate;
   UplinkPacket packet;
-  packet.buttonMask = mask;
-  gate->apply(&packet, /*menuOpen=*/false);
-  return packet.buttonMask;
-}
-
-}  // namespace
-
-void test_left_up_or_down_alone_passes_through() {
-  UplinkControlGate gate;
-  TEST_ASSERT_EQUAL_UINT16(kLeftUpBit, sendButtons(&gate, kLeftUpBit));
-  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, 0));
-  TEST_ASSERT_EQUAL_UINT16(kLeftDownBit, sendButtons(&gate, kLeftDownBit));
-  TEST_ASSERT_FALSE(gate.holdingCombo());
-}
-
-// The menu's open combo isn't sent while it's held, before the menu opens.
-void test_open_combo_held_sends_neither_button() {
-  UplinkControlGate gate;
-  TEST_ASSERT_EQUAL_UINT16(
-      0, sendButtons(&gate, kLeftUpBit | kLeftDownBit));
-  TEST_ASSERT_TRUE(gate.holdingCombo());
-}
-
-void test_open_combo_leaves_other_buttons_alone() {
-  UplinkControlGate gate;
-  TEST_ASSERT_EQUAL_UINT16(
-      kMacro2Bit, sendButtons(&gate, kLeftUpBit | kLeftDownBit | kMacro2Bit));
-}
-
-// Letting go of one combo button first mustn't send the other alone.
-void test_releasing_one_combo_button_keeps_the_other_held_back() {
-  UplinkControlGate gate;
-  sendButtons(&gate, kLeftUpBit | kLeftDownBit);
-  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, kLeftDownBit));
-  TEST_ASSERT_TRUE(gate.holdingCombo());
-  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, 0));
-  TEST_ASSERT_FALSE(gate.holdingCombo());
-  TEST_ASSERT_EQUAL_UINT16(kLeftDownBit, sendButtons(&gate, kLeftDownBit));
-}
-
-// The combo is still caught when the second button lands a tick later.
-void test_open_combo_with_staggered_press() {
-  UplinkControlGate gate;
-  TEST_ASSERT_EQUAL_UINT16(kLeftUpBit, sendButtons(&gate, kLeftUpBit));
-  TEST_ASSERT_EQUAL_UINT16(
-      0, sendButtons(&gate, kLeftUpBit | kLeftDownBit));
+  packet.buttonMask = (1u << Buttons::kLeftUp) | (1u << Buttons::kLeftDown);
+  TEST_ASSERT_TRUE(gate.apply(&packet, /*menuOpen=*/false));
+  TEST_ASSERT_EQUAL_UINT16((1u << Buttons::kLeftUp) | (1u << Buttons::kLeftDown),
+                           packet.buttonMask);
 }
 
 namespace {
@@ -308,11 +262,7 @@ int main(int, char **) {
   RUN_TEST(test_rest_inside_menu_still_blocks);
   RUN_TEST(test_imu_motion_does_not_hold_the_gate_after_close);
   RUN_TEST(test_at_rest_thresholds);
-  RUN_TEST(test_left_up_or_down_alone_passes_through);
-  RUN_TEST(test_open_combo_held_sends_neither_button);
-  RUN_TEST(test_open_combo_leaves_other_buttons_alone);
-  RUN_TEST(test_releasing_one_combo_button_keeps_the_other_held_back);
-  RUN_TEST(test_open_combo_with_staggered_press);
+  RUN_TEST(test_left_up_and_down_together_pass_through);
   RUN_TEST(test_uncalibrated_trigger_does_not_hold_the_gate);
   RUN_TEST(test_uncalibrated_stick_does_not_hold_the_gate);
   RUN_TEST(test_uncalibrated_analogs_still_wait_for_buttons);
