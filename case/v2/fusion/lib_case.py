@@ -98,7 +98,7 @@ PARAMS = [
     ('strap_slot_len', '32 mm', 'Strap slot length (Y). Connector 14 mm, slider 17 mm wide'),
     ('ins_wall_side', '3.2 mm', 'Insert wall along the long sides (Y), outside the side-button grooves'),
     ('cell_d', '14.5 mm', 'Spare 14500 cell diameter'),
-    ('cell_len', '53.5 mm', 'Spare cell length (protected button-top Keeppower; unprotected cells are 50.5 mm)'),
+    ('cell_len', '51 mm', 'Spare cell length, button included (Keeppower 1300 mAh 14500s measured 50-51 mm, 12/2; sets the bore depth)'),
     ('cell_clr', '0.35 mm', 'Cell bore clearance (radial)'),
     ('cell_bore_d', 'cell_d + 2 * cell_clr', 'Cell bore diameter'),
     ('cell_proud', '10 mm', 'Cells stand this far above the insert top, to pinch them out'),
@@ -1192,6 +1192,7 @@ PARAMS_5 = [
     ('pad_ch', '0.6 mm', 'Chamfer on the pad contact edges'),
     ('cell_pad', '12 mm', 'Square hold-down pad over each spare cell (std)'),
     ('cell_top_z', 'ins_top_z + cell_proud', 'Spare cell top height (std)'),
+    ('cell_gap', '1.1 mm', 'Gap from each cell pad to the cell top (std): 0.6 mm left with 0.5 mm felt on the pad, more for cells under 51 mm'),
 ]
 
 
@@ -1221,8 +1222,8 @@ def build_lid_insert(root, des):
         skc = xy_sketch(c, 'Cell pads')
         for cx in CELL_XS:
             rrect(skc, des, '%s - cell_pad / 2' % cx, '%s + cell_pad / 2' % cx, 'cell_y - cell_pad / 2', 'cell_y + cell_pad / 2', '1.5 mm')
-        ext(c, all_profiles(skc), 'cell_top_z + hold_gap', 'lid_in_z - lid_ins_t - cell_top_z - hold_gap + 0.5 mm', FE.JoinFeatureOperation, 'Cell pads', plate)
-        chamfer(c, horizontal_edges_at(plate, ev_mm(des, 'cell_top_z + hold_gap')), 'pad_ch', 'Cell pad edge chamfer')
+        ext(c, all_profiles(skc), 'cell_top_z + cell_gap', 'lid_in_z - lid_ins_t - cell_top_z - cell_gap + 0.5 mm', FE.JoinFeatureOperation, 'Cell pads', plate)
+        chamfer(c, horizontal_edges_at(plate, ev_mm(des, 'cell_top_z + cell_gap')), 'pad_ch', 'Cell pad edge chamfer')
     des.activateRootComponent()
     return occ
 
