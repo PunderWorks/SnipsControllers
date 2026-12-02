@@ -796,16 +796,14 @@ void test_manage_droids_add_flow_creates_entry() {
 
   menu.onDown();          // space -> 'A'
   menu.onEnter(0, 0, 0);  // commit 'A'
-  menu.onUp();            // space -> wraps to DONE
-  menu.onEnter(0, 0, 0);  // finish name -> PAN ID entry
+  menu.onDone();  // finish name -> PAN ID entry
 
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
                     menu.currentScreen());
 
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
-  menu.onUp();            // '0' -> wraps to DONE
-  menu.onEnter(0, 0, 0);  // finish PAN ID -> encryption choice
+  menu.onDone();  // finish PAN ID -> encryption choice
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterEncryption ==
                    menu.currentScreen());
   TEST_ASSERT_FALSE(menu.encryptionChoiceOn());  // defaults to Off
@@ -860,8 +858,7 @@ void test_manage_droids_pan_id_back_cancels_even_with_text_entered() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
-  menu.onUp();            // space -> DONE
-  menu.onEnter(0, 0, 0);  // finish name -> enter PAN ID
+  menu.onDone();  // finish name -> enter PAN ID
 
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
@@ -878,11 +875,9 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
-  menu.onUp();            // space -> DONE
-  menu.onEnter(0, 0, 0);  // finish name -> enter PAN ID
+  menu.onDone();  // finish name -> enter PAN ID
 
-  menu.onUp();            // '0' -> wraps to DONE
-  menu.onEnter(0, 0, 0);  // finish with nothing typed
+  menu.onDone();  // finish with nothing typed
 
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
                     menu.currentScreen());
@@ -893,8 +888,7 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
   // Entry is usable again afterwards.
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
-  menu.onUp();            // -> DONE
-  menu.onEnter(0, 0, 0);  // -> encryption choice
+  menu.onDone();  // -> encryption choice
   menu.onEnter(0, 0, 0);  // Off -> saved
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_STRING("1", menu.droidStore().at(0).panId);
@@ -1782,15 +1776,23 @@ void test_render_manage_droids_enter_name_shows_highlight() {
   TEST_ASSERT_EQUAL_STRING("A[ ]", screen.line(1));
 }
 
-void test_render_manage_droids_enter_name_shows_done() {
+// There's no DONE position to scroll to any more: Up from the space wraps
+// to the dash, and the screen says which buttons add, delete and finish.
+void test_render_manage_droids_enter_name_shows_dash_and_hints() {
   MenuController menu;
   ScreenBuffer screen;
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
-  menu.onUp();            // space -> wraps to DONE
+  menu.onUp();            // space -> wraps to '-'
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("[DONE]", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Add Droid: Name", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("[-]", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Up/Down: letter", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("Click: add letter", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Stick left: delete", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("Macro1: done", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Back: cancel", screen.line(6));
 }
 
 void test_render_manage_droids_enter_pan_id() {
@@ -1799,11 +1801,15 @@ void test_render_manage_droids_enter_pan_id() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
-  menu.onUp();
-  menu.onEnter(0, 0, 0);  // finish name -> enter PAN ID
+  menu.onDone();          // finish name -> enter PAN ID
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Add Droid: PAN ID", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("[0]", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Macro1: done", screen.line(5));
+
+  menu.onUp();  // '0' -> wraps to 'F' (no dash in the hex set)
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("[F]", screen.line(1));
 }
 
 void test_render_switch_droid_result_variants() {
@@ -1970,25 +1976,22 @@ void addDroidUpToEncryption(MenuController *menu) {
   menu->onEnter(0, 0, 0);  // "+ Add New" -> name
   menu->onDown();          // space -> 'A'
   menu->onEnter(0, 0, 0);
-  menu->onUp();            // -> DONE
-  menu->onEnter(0, 0, 0);  // -> PAN ID
+  menu->onDone();          // -> PAN ID
   menu->onDown();          // '0' -> '1'
   menu->onEnter(0, 0, 0);
-  menu->onUp();            // -> DONE
-  menu->onEnter(0, 0, 0);  // -> encryption choice
+  menu->onDone();          // -> encryption choice
 }
 
 // Types text into the current link key entry (which starts on space after
 // each commit, like a droid name), then finishes it.
 void typeKey(MenuController *menu, const char *text) {
-  const char *charset = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const char *charset = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
   for (const char *c = text; *c; ++c) {
     const int steps = static_cast<int>(std::strchr(charset, *c) - charset);
     for (int i = 0; i < steps; ++i) menu->onDown();
     menu->onEnter(0, 0, 0);
   }
-  menu->onUp();  // space -> wraps to DONE
-  menu->onEnter(0, 0, 0);
+  menu->onDone();
 }
 
 // Manage Droids -> the first saved droid's options screen.
@@ -2081,6 +2084,98 @@ void test_trailing_spaces_are_dropped_from_a_typed_key() {
 }
 
 // 16 characters fill the 128-bit key; the entry takes no more.
+// Droid names like "R2-D2" have a dash in them.
+void test_add_droid_name_with_dash() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);    // -> list
+  menu.onEnter(0, 0, 0);    // "+ Add New" -> name
+  typeKey(&menu, "R2-D2");  // finishes the name -> PAN ID
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
+                   menu.currentScreen());
+  menu.onDown();            // '0' -> '1'
+  menu.onEnter(0, 0, 0);
+  menu.onDone();            // -> encryption choice
+  menu.onEnter(0, 0, 0);    // Off -> saved
+  TEST_ASSERT_EQUAL_STRING("R2-D2", menu.droidStore().at(0).name);
+}
+
+void test_link_key_with_dash_is_saved() {
+  MenuController menu;
+  addDroidUpToEncryption(&menu);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);  // -> key entry
+  typeKey(&menu, "R2-D2");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("52322D4432", menu.droidStore().at(0).linkKey);
+}
+
+// Enter only ever adds the highlighted character; finishing is onDone()
+// (Macro1). Up from the space used to land on DONE, so Up + Enter
+// finished the field; now it types a dash.
+void test_enter_adds_a_character_and_never_finishes() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);  // -> list
+  menu.onEnter(0, 0, 0);  // -> name
+  menu.onUp();            // space -> '-'
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName ==
+                   menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("-", menu.nameEntry().text());
+  TEST_ASSERT_FALSE(menu.nameEntry().done());
+}
+
+void test_stick_left_deletes_last_character_on_entry_screens() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);  // -> list
+  menu.onEnter(0, 0, 0);  // -> name
+  menu.onDown();          // space -> 'A'
+  menu.onEnter(0, 0, 0);
+  menu.onDown();          // space -> 'A'
+  menu.onEnter(0, 0, 0);
+  // Positive X is physically left (see tick()).
+  TEST_ASSERT_TRUE(menu.tick(0, 0, 100, 0));
+  TEST_ASSERT_EQUAL_STRING("A", menu.nameEntry().text());
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName ==
+                   menu.currentScreen());
+  menu.tick(0, 0, 0, 0);  // re-arm
+  menu.onRight();         // Right does nothing here
+  TEST_ASSERT_EQUAL_STRING("A", menu.nameEntry().text());
+  menu.onLeft();
+  menu.onLeft();          // nothing left to delete: stays on the screen
+  TEST_ASSERT_EQUAL_STRING("", menu.nameEntry().text());
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName ==
+                   menu.currentScreen());
+
+  menu.onDone();          // -> PAN ID
+  menu.onEnter(0, 0, 0);  // '0'
+  menu.onDown();          // '0' -> '1'
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();
+  TEST_ASSERT_EQUAL_STRING("0", menu.panIdEntry().text());
+
+  menu.onDone();          // -> encryption choice
+  menu.onDown();          // Off -> On
+  menu.onEnter(0, 0, 0);  // -> key entry
+  menu.onDown();          // space -> 'A'
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();
+  TEST_ASSERT_EQUAL_INT(0, menu.linkKeyEntry().length());
+}
+
+void test_done_is_ignored_outside_text_entry() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);  // -> list
+  menu.onDone();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  menu.onLeft();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+}
+
 void test_key_entry_takes_16_characters() {
   MenuController menu;
   addDroidUpToEncryption(&menu);
@@ -2093,9 +2188,7 @@ void test_key_entry_takes_16_characters() {
   menu.onDown();          // a 17th 'A'...
   menu.onEnter(0, 0, 0);  // ...is refused: the entry is full
   TEST_ASSERT_EQUAL_INT(16, menu.linkKeyEntry().length());
-  menu.onUp();  // 'A' -> space
-  menu.onUp();  // -> DONE
-  menu.onEnter(0, 0, 0);
+  menu.onDone();
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_STRING("41414141414141414141414141414141",
                            menu.droidStore().at(0).linkKey);
@@ -2295,19 +2388,22 @@ void test_render_link_key_entry() {
   TEST_ASSERT_EQUAL_STRING("Add Droid: Link Key", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("Next: [ ]", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("0/16 chars", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("Longer is stronger", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("0/16 (longer=safer)", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Up/Down: letter", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("Click: add letter", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Stick left: delete", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("Macro1: done", screen.line(7));
 
-  // Type "R2", then move to DONE.
+  // Type "R2", then highlight the dash.
   for (int i = 0; i < 18; ++i) menu.onDown();  // space -> 'R'
   menu.onEnter(0, 0, 0);
   for (int i = 0; i < 29; ++i) menu.onDown();  // space -> '2'
   menu.onEnter(0, 0, 0);
-  menu.onUp();  // -> DONE
+  menu.onUp();  // space -> wraps to '-'
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("R2", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("Next: [DONE]", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("2/16 chars", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Next: [-]", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("2/16 (longer=safer)", screen.line(3));
 }
 
 void test_render_droid_options() {
@@ -2499,7 +2595,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_render_switch_droid_result);
   RUN_TEST(test_render_manage_droids_list_shows_add_new);
   RUN_TEST(test_render_manage_droids_enter_name_shows_highlight);
-  RUN_TEST(test_render_manage_droids_enter_name_shows_done);
+  RUN_TEST(test_render_manage_droids_enter_name_shows_dash_and_hints);
   RUN_TEST(test_render_manage_droids_enter_pan_id);
   RUN_TEST(test_render_switch_droid_result_variants);
   RUN_TEST(test_render_manage_droids_delete_confirm_shows_name);
@@ -2518,6 +2614,11 @@ int main(int argc, char **argv) {
   RUN_TEST(test_empty_or_blank_key_restarts_entry);
   RUN_TEST(test_digit_text_key_is_accepted);
   RUN_TEST(test_trailing_spaces_are_dropped_from_a_typed_key);
+  RUN_TEST(test_add_droid_name_with_dash);
+  RUN_TEST(test_link_key_with_dash_is_saved);
+  RUN_TEST(test_enter_adds_a_character_and_never_finishes);
+  RUN_TEST(test_stick_left_deletes_last_character_on_entry_screens);
+  RUN_TEST(test_done_is_ignored_outside_text_entry);
   RUN_TEST(test_key_entry_takes_16_characters);
   RUN_TEST(test_droid_options_rows_wrap);
   RUN_TEST(test_turning_encryption_on_without_a_key_asks_for_one);

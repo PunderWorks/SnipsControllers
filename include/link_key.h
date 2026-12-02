@@ -35,7 +35,7 @@ bool hexFromText(const char *text, char *out);
 // Stored hex -> the text it was typed as, for display, written with a null
 // terminator into out (needs kMaxTextLength + 1 bytes). Returns false,
 // leaving out untouched, when the hex isn't text that could have been typed
-// (odd length, a byte outside A-Z, 0-9 and space, or a trailing space):
+// (odd length, a byte outside A-Z, 0-9, dash and space, or a trailing space):
 // for example a key entered as raw hex before text entry existed. Show
 // the hex then.
 bool textFromHex(const char *hex, char *out);

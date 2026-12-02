@@ -23,7 +23,8 @@ namespace {
 
 // The characters the text entry offers (text_entry.cpp's alphanumeric set).
 bool isKeyChar(char c) {
-  return c == ' ' || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+  return c == ' ' || c == '-' || (c >= 'A' && c <= 'Z') ||
+         (c >= '0' && c <= '9');
 }
 
 int hexDigitValue(char c) {

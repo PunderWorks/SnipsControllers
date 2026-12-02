@@ -691,8 +691,9 @@ void loop() {
   }
 
   // On-device menu: Left Up+Down held together opens it; once open, Left
-  // Up/Down scroll, Stick Click confirms, Bumper backs out. These four
-  // buttons are "stolen" for navigation only while the menu is active —
+  // Up/Down scroll, Stick Click confirms, Bumper backs out, and Macro1
+  // confirms calibration and finishes text entry. These five buttons
+  // are "stolen" for navigation only while the menu is active —
   // their uplink bits get suppressed below so Amidala doesn't see spurious
   // presses from menu use (e.g. nudging whatever the Left slot is assigned
   // to while the user is just scrolling a menu).
@@ -747,6 +748,12 @@ void loop() {
                                     : justPressed[Buttons::kStickClick];
     if (confirmPressed) {
       menuController.onEnter(rawTrigger, rawStickX, rawStickY);
+      menuInputHandled = true;
+    }
+    // Outside calibration, Macro1 finishes a text entry screen (the
+    // stick click adds a letter there). onDone() ignores other screens.
+    if (!onCalibrationScreen && justPressed[Buttons::kMacro1]) {
+      menuController.onDone();
       menuInputHandled = true;
     }
   }
@@ -954,7 +961,8 @@ void loop() {
       const bool isMenuNavButton = i == Buttons::kLeftUp ||
                                    i == Buttons::kLeftDown ||
                                    i == Buttons::kStickClick ||
-                                   i == Buttons::kBumper;
+                                   i == Buttons::kBumper ||
+                                   i == Buttons::kMacro1;
       if (buttonPanel.isPressed(i) && !(menuActive && isMenuNavButton)) {
         uplink.buttonMask |= static_cast<uint16_t>(1u << i);
       }
