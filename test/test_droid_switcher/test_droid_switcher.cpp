@@ -84,13 +84,16 @@ void test_switch_with_null_transport_fails_without_crashing() {
                                            nullptr));
 }
 
-void test_switch_stops_after_leave_failure() {
+// Regression: a controller not yet on any droid's network has nothing to
+// leave, and the XBee can refuse NR then. The first switch to a droid
+// stopped there with "Leave failed"; it must carry on and join.
+void test_switch_continues_when_there_is_nothing_to_leave() {
   FakeTransport transport;
   transport.leaveResult = false;
-  TEST_ASSERT_TRUE(DroidSwitchResult::kLeaveFailed ==
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess ==
                    DroidSwitcher::switchTo(droid("1111111111111111"),
                                            &transport));
-  TEST_ASSERT_EQUAL_STRING("leave", transport.calls.c_str());
+  TEST_ASSERT_EQUAL_STRING("leave,enc,pan,rejoin", transport.calls.c_str());
 }
 
 void test_switch_stops_after_encryption_failure() {
@@ -175,7 +178,7 @@ int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_switch_succeeds_when_every_step_succeeds);
   RUN_TEST(test_switch_with_null_transport_fails_without_crashing);
-  RUN_TEST(test_switch_stops_after_leave_failure);
+  RUN_TEST(test_switch_continues_when_there_is_nothing_to_leave);
   RUN_TEST(test_switch_stops_after_encryption_failure);
   RUN_TEST(test_switch_stops_after_set_pan_failure);
   RUN_TEST(test_switch_reports_rejoin_failure);

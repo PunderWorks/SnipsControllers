@@ -951,7 +951,6 @@ const char *switchResultText(DroidSwitchResult result) {
     case DroidSwitchResult::kSuccess: return "Success!";
     case DroidSwitchResult::kInvalidPanId: return "Invalid PAN ID";
     case DroidSwitchResult::kInvalidLinkKey: return "Invalid link key";
-    case DroidSwitchResult::kLeaveFailed: return "Leave failed";
     case DroidSwitchResult::kSetEncryptionFailed: return "Set key failed";
     case DroidSwitchResult::kSetPanFailed: return "Set PAN failed";
     case DroidSwitchResult::kRejoinFailed: return "Rejoin failed";

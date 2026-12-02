@@ -67,6 +67,10 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   }
 
  private:
+  // Logs why an AT command in the droid switch failed (see
+  // XbeeApi::describeLastFailure()) and passes the result through.
+  bool logged(bool ok);
+
   XbeeUart link_;
   XbeeApi api_;
 };

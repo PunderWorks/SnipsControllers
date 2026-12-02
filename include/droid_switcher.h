@@ -22,7 +22,6 @@ enum class DroidSwitchResult {
   kSuccess,
   kInvalidPanId,
   kInvalidLinkKey,
-  kLeaveFailed,
   kSetEncryptionFailed,
   kSetPanFailed,
   kRejoinFailed,
@@ -35,8 +34,9 @@ enum class DroidSwitchResult {
 // XbeeControl itself is hardware-dependent and excluded from that build.
 class DroidSwitcher {
  public:
-  // Leave, set encryption (EE, and KY when encrypted), set the PAN ID
-  // (which commits with WR), rejoin. The PAN ID and link key may be short
+  // Leave (best effort: there may be no network to leave), set encryption
+  // (EE, and KY when encrypted), set the PAN ID (which commits with WR),
+  // rejoin. The PAN ID and link key may be short
   // ("4133") — they're normalized to full width (pan_id.h, link_key.h)
   // before reaching the transport. An invalid PAN ID, or an invalid or
   // missing key on an encrypted droid, is rejected (kInvalidPanId /

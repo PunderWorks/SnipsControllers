@@ -120,6 +120,74 @@ void test_at_command_fails_at_once_when_link_not_ready() {
   TEST_ASSERT_EQUAL(0, (int)link.written.size());
 }
 
+// Regression: every AT command uses frame ID 1, and a reply to an earlier
+// command that timed out (the once-a-second DB query, which errors while
+// not on a network) was read as the next command's answer. Switching to a
+// droid then failed at its first step, NR, with "Leave failed".
+void test_at_command_skips_a_late_reply_to_another_command() {
+  FakeLink link;
+  link.incoming.push_back(atResponse(0x01, "DB", 2));  // stale, error status
+  link.incoming.push_back(atResponse(0x01, "NR", 0));  // ours
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  const uint8_t zero[] = {0};
+  TEST_ASSERT_TRUE(api.sendAtCommand("NR", zero, 1, nullptr, 0, nullptr));
+  TEST_ASSERT_TRUE(XbeeApi::AtFailure::kNone == api.lastFailure());
+}
+
+void test_at_command_failure_reasons_are_recorded() {
+  char text[32];
+  {
+    FakeLink link;
+    link.incoming.push_back(atResponse(0x01, "NR", 3));
+    XbeeApi api(&link, fakeClock, fakeIdle);
+    TEST_ASSERT_FALSE(api.sendAtCommand("NR", nullptr, 0, nullptr, 0, nullptr));
+    TEST_ASSERT_TRUE(XbeeApi::AtFailure::kErrorStatus == api.lastFailure());
+    TEST_ASSERT_EQUAL_UINT8(3, api.lastErrorStatus());
+    api.describeLastFailure(text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("NR: error status 3", text);
+  }
+  {
+    FakeLink link;
+    XbeeApi api(&link, fakeClock, fakeIdle);
+    TEST_ASSERT_FALSE(api.sendAtCommand("AC", nullptr, 0, nullptr, 0, nullptr));
+    TEST_ASSERT_TRUE(XbeeApi::AtFailure::kTimeout == api.lastFailure());
+    api.describeLastFailure(text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("AC: timed out", text);
+  }
+  {
+    FakeLink link;
+    link.isReady = false;
+    XbeeApi api(&link, fakeClock, fakeIdle);
+    TEST_ASSERT_FALSE(api.sendAtCommand("EE", nullptr, 0, nullptr, 0, nullptr));
+    TEST_ASSERT_TRUE(XbeeApi::AtFailure::kNotReady == api.lastFailure());
+    api.describeLastFailure(text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("EE: XBee not ready", text);
+  }
+  {
+    FakeLink link;
+    XbeeApi api(&link, fakeClock, fakeIdle);
+    const uint8_t tooLong[80] = {};
+    TEST_ASSERT_FALSE(
+        api.sendAtCommand("KY", tooLong, sizeof(tooLong), nullptr, 0, nullptr));
+    TEST_ASSERT_TRUE(XbeeApi::AtFailure::kBuildFailed == api.lastFailure());
+    api.describeLastFailure(text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("KY: request too long", text);
+  }
+}
+
+void test_success_clears_the_last_failure() {
+  FakeLink link;
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  TEST_ASSERT_FALSE(api.sendAtCommand("ID", nullptr, 0, nullptr, 0, nullptr));
+  link.incoming.push_back(atResponse(0x01, "ID", 0));
+  TEST_ASSERT_TRUE(api.sendAtCommand("ID", nullptr, 0, nullptr, 0, nullptr));
+  TEST_ASSERT_TRUE(XbeeApi::AtFailure::kNone == api.lastFailure());
+  char text[32] = "stale";
+  api.describeLastFailure(text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("", text);
+  api.describeLastFailure(nullptr, 0);  // tolerated
+}
+
 void test_at_command_truncates_value_to_capacity() {
   FakeLink link;
   link.incoming.push_back(atResponse(0x01, "ID", 0, {1, 2, 3, 4}));
@@ -190,6 +258,9 @@ int main(int argc, char **argv) {
   RUN_TEST(test_at_command_error_status_fails);
   RUN_TEST(test_at_command_times_out_with_no_reply);
   RUN_TEST(test_at_command_fails_at_once_when_link_not_ready);
+  RUN_TEST(test_at_command_skips_a_late_reply_to_another_command);
+  RUN_TEST(test_at_command_failure_reasons_are_recorded);
+  RUN_TEST(test_success_clears_the_last_failure);
   RUN_TEST(test_at_command_truncates_value_to_capacity);
   RUN_TEST(test_send_packet_wraps_payload_in_transmit_request);
   RUN_TEST(test_send_packet_drops_oversized_payload);
