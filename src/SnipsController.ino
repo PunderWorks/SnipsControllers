@@ -36,6 +36,7 @@
 #include "status_led.h"
 #include "status_screen.h"
 #include "xbee_control.h"
+#include "uplink_control_gate.h"
 #include "uplink_scheduler.h"
 #include "xbee_status.h"
 
@@ -86,6 +87,8 @@ constexpr unsigned long kTelemetryLogIntervalMs = 1000;
 // When uplinks go out: the state stream plus sends on input changes (see
 // uplink_scheduler.h).
 UplinkScheduler uplinkScheduler;
+// Holds control inputs back from the droid while a menu is open.
+UplinkControlGate uplinkControlGate;
 // Uplinks sent since the last `debug` telemetry line, by kind.
 unsigned uplinkStreamCount = 0;
 unsigned uplinkAnalogCount = 0;
@@ -692,11 +695,9 @@ void loop() {
 
   // On-device menu: Left Up+Down held together opens it; once open, Left
   // Up/Down scroll, Stick Click confirms, Bumper backs out, and Macro1
-  // confirms calibration and finishes text entry. These five buttons
-  // are "stolen" for navigation only while the menu is active —
-  // their uplink bits get suppressed below so Amidala doesn't see spurious
-  // presses from menu use (e.g. nudging whatever the Left slot is assigned
-  // to while the user is just scrolling a menu).
+  // confirms calibration and finishes text entry. While the menu is open
+  // the uplink carries no control input at all (see uplinkControlGate
+  // below), so menu use never reaches the droid.
   menuController.updateOpenCombo(buttonPanel.isPressed(Buttons::kLeftUp),
                                  buttonPanel.isPressed(Buttons::kLeftDown),
                                  now);
@@ -958,12 +959,7 @@ void loop() {
 
     UplinkPacket uplink;
     for (size_t i = 0; i < Buttons::kCount; ++i) {
-      const bool isMenuNavButton = i == Buttons::kLeftUp ||
-                                   i == Buttons::kLeftDown ||
-                                   i == Buttons::kStickClick ||
-                                   i == Buttons::kBumper ||
-                                   i == Buttons::kMacro1;
-      if (buttonPanel.isPressed(i) && !(menuActive && isMenuNavButton)) {
+      if (buttonPanel.isPressed(i)) {
         uplink.buttonMask |= static_cast<uint16_t>(1u << i);
       }
     }
@@ -982,15 +978,21 @@ void loop() {
     uplink.batteryPercent = static_cast<uint8_t>(batteryPercent);
     uplink.chargeState = chargeState;
 
+    // Safety: no control input reaches the droid while a menu is open, nor
+    // after it closes until everything is released (uplink_control_gate.h).
+    const bool sendControls = uplinkControlGate.apply(&uplink, menuActive);
+
     const UplinkSend uplinkSend = uplinkScheduler.decide(uplink, now);
     if (uplinkSend != UplinkSend::kNone) {
       // Tilt and rotation for Amidala's bindings (see imu.h), read over I2C
       // only for a packet that's going out. Left at imuFlags 0 on boards
       // without the ICM-42670-P.
+      // Still read while controls are held back: Motion Test and activity
+      // detection use it, it just doesn't go out.
       ImuSample imu;
       if (readImuSample(&imu)) {
         menuController.onImuSample(imu, now);
-        fillUplinkImu(imu, &uplink);
+        if (sendControls) fillUplinkImu(imu, &uplink);
         imuMoving = imuShowsMotion(imu);
         lastImuUplink = uplink;
       }
