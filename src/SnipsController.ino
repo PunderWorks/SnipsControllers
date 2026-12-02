@@ -70,7 +70,10 @@ PowerManager powerManager;
 PowerConfig powerConfig;
 PowerState previousPowerState;
 bool xbeeSleepRequested = false;
-// The once-a-second telemetry log; the `debug` serial command toggles it.
+// Bring-up logging, off after every boot; the `debug` serial command
+// toggles it: the once-a-second telemetry, button presses, activity,
+// power-state changes and each downlink packet. Saves, shutdowns and
+// failures always print.
 bool debugLogEnabled = false;
 LowBatteryMonitor lowBatteryMonitor;
 SerialCommandReader serialCommandReader;
@@ -671,8 +674,10 @@ void loop() {
     justPressed[i] = pressed && !lastReportedPressed[i];
     if (pressed != lastReportedPressed[i]) {
       lastReportedPressed[i] = pressed;
-      Serial.print(Buttons::name(i));
-      Serial.println(pressed ? " pressed" : " released");
+      if (debugLogEnabled) {
+        Serial.print(Buttons::name(i));
+        Serial.println(pressed ? " pressed" : " released");
+      }
     }
   }
 
@@ -864,8 +869,8 @@ void loop() {
   powerManager.update(activeSources != 0, now);
 
   // Logged on each source's rising edge only, so a held input prints
-  // once rather than every tick.
-  if (activityDetector.newlyActiveSources() != 0) {
+  // once rather than every tick. Behind `debug`, like the button lines.
+  if (debugLogEnabled && activityDetector.newlyActiveSources() != 0) {
     char sourcesText[40];
     describeActivitySources(activityDetector.newlyActiveSources(),
                             sourcesText, sizeof(sourcesText));
@@ -875,8 +880,10 @@ void loop() {
 
   const PowerState currentPowerState = powerManager.currentState();
   if (currentPowerState != previousPowerState) {
-    Serial.print("Power state: ");
-    Serial.println(powerStateName(currentPowerState));
+    if (debugLogEnabled) {
+      Serial.print("Power state: ");
+      Serial.println(powerStateName(currentPowerState));
+    }
     applyPowerState(currentPowerState);
     previousPowerState = currentPowerState;
   }
@@ -989,7 +996,7 @@ void loop() {
       lastDownlinkMs = now;
       applyDownlink(downlink, &statusData);
       sequenceBanner.update(downlink, now);
-      Serial.println("Downlink packet received.");
+      if (debugLogEnabled) Serial.println("Downlink packet received.");
     }
   }
 
