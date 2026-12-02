@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "packet.h"
 
 // Safety gate between the controller's inputs and what Amidala sees: while
@@ -16,6 +18,11 @@
 // released and the trigger and stick are back at rest, so the Bumper press
 // that closed the menu, or a stick still pushed from scrolling, doesn't
 // reach the droid the moment the menu shuts.
+//
+// The menu's open combo (Left Up + Left Down together) is held back too:
+// once both are down, neither goes out until both are released, so
+// holding the combo doesn't press them on the droid, and letting go of
+// one first doesn't send the other alone.
 class UplinkControlGate {
  public:
   // The trigger and each stick axis count as at rest at or below this, in
@@ -31,6 +38,9 @@ class UplinkControlGate {
   // True while control inputs are being held back.
   bool blocking() const { return blocking_; }
 
+  // True while the Left Up + Left Down combo is being held back.
+  bool holdingCombo() const { return comboHeld_; }
+
   // Clears `packet`'s buttons, trigger, stick and IMU fields.
   static void clearControls(UplinkPacket *packet);
 
@@ -39,4 +49,5 @@ class UplinkControlGate {
 
  private:
   bool blocking_ = false;
+  bool comboHeld_ = false;
 };

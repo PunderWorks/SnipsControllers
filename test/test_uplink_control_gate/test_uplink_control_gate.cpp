@@ -8,10 +8,15 @@ void tearDown(void) {}
 
 namespace {
 
+// Every button but Left Down (Left Up + Left Down is the menu's open
+// combo, which has its own tests below).
+constexpr uint16_t kFullButtons =
+    static_cast<uint16_t>(0x0FFF & ~(1u << Buttons::kLeftDown));
+
 // Every control input active, plus battery and charge state.
 UplinkPacket fullInput() {
   UplinkPacket packet;
-  packet.buttonMask = 0x0FFF;
+  packet.buttonMask = kFullButtons;
   packet.triggerPercent = 80;
   packet.stickXPercent = -60;
   packet.stickYPercent = 90;
@@ -47,7 +52,7 @@ void test_controls_pass_through_with_menu_closed() {
   UplinkPacket packet = fullInput();
   TEST_ASSERT_TRUE(gate.apply(&packet, /*menuOpen=*/false));
   TEST_ASSERT_FALSE(gate.blocking());
-  TEST_ASSERT_EQUAL_UINT16(0x0FFF, packet.buttonMask);
+  TEST_ASSERT_EQUAL_UINT16(kFullButtons, packet.buttonMask);
   TEST_ASSERT_EQUAL_UINT8(80, packet.triggerPercent);
   TEST_ASSERT_EQUAL_INT8(-60, packet.stickXPercent);
   TEST_ASSERT_EQUAL_INT8(90, packet.stickYPercent);
@@ -124,7 +129,7 @@ void test_controls_return_once_everything_is_at_rest() {
 
   UplinkPacket next = fullInput();
   TEST_ASSERT_TRUE(gate.apply(&next, /*menuOpen=*/false));
-  TEST_ASSERT_EQUAL_UINT16(0x0FFF, next.buttonMask);
+  TEST_ASSERT_EQUAL_UINT16(kFullButtons, next.buttonMask);
 }
 
 // Being at rest while the menu is still open doesn't re-arm anything.
@@ -167,6 +172,62 @@ void test_at_rest_thresholds() {
   TEST_ASSERT_FALSE(UplinkControlGate::atRest(packet));
 }
 
+namespace {
+
+constexpr uint16_t kLeftUpBit = 1u << Buttons::kLeftUp;
+constexpr uint16_t kLeftDownBit = 1u << Buttons::kLeftDown;
+constexpr uint16_t kMacro2Bit = 1u << Buttons::kMacro2;
+
+uint16_t sendButtons(UplinkControlGate *gate, uint16_t mask) {
+  UplinkPacket packet;
+  packet.buttonMask = mask;
+  gate->apply(&packet, /*menuOpen=*/false);
+  return packet.buttonMask;
+}
+
+}  // namespace
+
+void test_left_up_or_down_alone_passes_through() {
+  UplinkControlGate gate;
+  TEST_ASSERT_EQUAL_UINT16(kLeftUpBit, sendButtons(&gate, kLeftUpBit));
+  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, 0));
+  TEST_ASSERT_EQUAL_UINT16(kLeftDownBit, sendButtons(&gate, kLeftDownBit));
+  TEST_ASSERT_FALSE(gate.holdingCombo());
+}
+
+// The menu's open combo isn't sent while it's held, before the menu opens.
+void test_open_combo_held_sends_neither_button() {
+  UplinkControlGate gate;
+  TEST_ASSERT_EQUAL_UINT16(
+      0, sendButtons(&gate, kLeftUpBit | kLeftDownBit));
+  TEST_ASSERT_TRUE(gate.holdingCombo());
+}
+
+void test_open_combo_leaves_other_buttons_alone() {
+  UplinkControlGate gate;
+  TEST_ASSERT_EQUAL_UINT16(
+      kMacro2Bit, sendButtons(&gate, kLeftUpBit | kLeftDownBit | kMacro2Bit));
+}
+
+// Letting go of one combo button first mustn't send the other alone.
+void test_releasing_one_combo_button_keeps_the_other_held_back() {
+  UplinkControlGate gate;
+  sendButtons(&gate, kLeftUpBit | kLeftDownBit);
+  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, kLeftDownBit));
+  TEST_ASSERT_TRUE(gate.holdingCombo());
+  TEST_ASSERT_EQUAL_UINT16(0, sendButtons(&gate, 0));
+  TEST_ASSERT_FALSE(gate.holdingCombo());
+  TEST_ASSERT_EQUAL_UINT16(kLeftDownBit, sendButtons(&gate, kLeftDownBit));
+}
+
+// The combo is still caught when the second button lands a tick later.
+void test_open_combo_with_staggered_press() {
+  UplinkControlGate gate;
+  TEST_ASSERT_EQUAL_UINT16(kLeftUpBit, sendButtons(&gate, kLeftUpBit));
+  TEST_ASSERT_EQUAL_UINT16(
+      0, sendButtons(&gate, kLeftUpBit | kLeftDownBit));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_controls_pass_through_with_menu_closed);
@@ -179,5 +240,10 @@ int main(int, char **) {
   RUN_TEST(test_rest_inside_menu_still_blocks);
   RUN_TEST(test_imu_motion_does_not_hold_the_gate_after_close);
   RUN_TEST(test_at_rest_thresholds);
+  RUN_TEST(test_left_up_or_down_alone_passes_through);
+  RUN_TEST(test_open_combo_held_sends_neither_button);
+  RUN_TEST(test_open_combo_leaves_other_buttons_alone);
+  RUN_TEST(test_releasing_one_combo_button_keeps_the_other_held_back);
+  RUN_TEST(test_open_combo_with_staggered_press);
   return UNITY_END();
 }
