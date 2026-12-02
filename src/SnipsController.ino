@@ -543,6 +543,7 @@ void setup() {
   // uncalibrated full ADC range if none has been saved yet.
   calibrationData = CalibrationStore::load();
   activityDetector.setCalibration(calibrationData);
+  uplinkControlGate.setCalibration(calibrationData);
   menuController.setStickDeadzonePercent(calibrationData.stickDeadzonePercent);
 
   // Restores any previously-saved droid list; defaults to empty if none
@@ -770,6 +771,7 @@ void loop() {
     calibrationData.triggerMax = newTriggerMax;
     CalibrationStore::save(calibrationData);
     activityDetector.setCalibration(calibrationData);
+    uplinkControlGate.setCalibration(calibrationData);
     Serial.println("Trigger calibration saved.");
   }
 
@@ -785,6 +787,7 @@ void loop() {
     calibrationData.stickYMax = newMaxY;
     CalibrationStore::save(calibrationData);
     activityDetector.setCalibration(calibrationData);
+    uplinkControlGate.setCalibration(calibrationData);
     Serial.println("Stick calibration saved.");
   }
 
@@ -792,6 +795,7 @@ void loop() {
     calibrationData = CalibrationData();
     CalibrationStore::save(calibrationData);
     activityDetector.setCalibration(calibrationData);
+    uplinkControlGate.setCalibration(calibrationData);
     Serial.println("Factory reset: calibration cleared.");
   }
 

@@ -157,19 +157,20 @@ void test_imu_motion_does_not_hold_the_gate_after_close() {
 }
 
 void test_at_rest_thresholds() {
+  const UplinkControlGate gate;
   UplinkPacket packet;
-  TEST_ASSERT_TRUE(UplinkControlGate::atRest(packet));
+  TEST_ASSERT_TRUE(gate.atRest(packet));
   packet.triggerPercent = UplinkControlGate::kRestPercent + 1;
-  TEST_ASSERT_FALSE(UplinkControlGate::atRest(packet));
+  TEST_ASSERT_FALSE(gate.atRest(packet));
   packet.triggerPercent = 0;
   packet.stickXPercent = UplinkControlGate::kRestPercent + 1;
-  TEST_ASSERT_FALSE(UplinkControlGate::atRest(packet));
+  TEST_ASSERT_FALSE(gate.atRest(packet));
   packet.stickXPercent = 0;
   packet.stickYPercent = -(UplinkControlGate::kRestPercent + 1);
-  TEST_ASSERT_FALSE(UplinkControlGate::atRest(packet));
+  TEST_ASSERT_FALSE(gate.atRest(packet));
   packet.stickYPercent = 0;
   packet.buttonMask = 0x0001;
-  TEST_ASSERT_FALSE(UplinkControlGate::atRest(packet));
+  TEST_ASSERT_FALSE(gate.atRest(packet));
 }
 
 namespace {
@@ -228,6 +229,73 @@ void test_open_combo_with_staggered_press() {
       0, sendButtons(&gate, kLeftUpBit | kLeftDownBit));
 }
 
+namespace {
+
+// Calibration with both the trigger and the stick calibrated.
+CalibrationData fullyCalibrated() {
+  CalibrationData data;
+  data.triggerMin = 1000;
+  data.triggerMax = 3000;
+  data.stickXMin = 100;
+  data.stickXMax = 3900;
+  data.stickYMin = 100;
+  data.stickYMax = 3900;
+  data.stickXCenter = 2000;
+  data.stickYCenter = 2010;
+  return data;
+}
+
+// A gate that has seen the menu open and close, with `packet` arriving on
+// the first tick after it closed.
+bool rearmsWith(UplinkControlGate *gate, UplinkPacket packet) {
+  UplinkPacket inMenu;
+  gate->apply(&inMenu, /*menuOpen=*/true);
+  return gate->apply(&packet, /*menuOpen=*/false);
+}
+
+}  // namespace
+
+// The regression: an uncalibrated trigger rests near 50%, which kept
+// every control (an Alt hold included) blocked after one menu visit.
+void test_uncalibrated_trigger_does_not_hold_the_gate() {
+  UplinkControlGate gate;
+  gate.setCalibration(CalibrationData());
+  UplinkPacket idle;
+  idle.triggerPercent = 50;
+  TEST_ASSERT_TRUE(rearmsWith(&gate, idle));
+}
+
+void test_uncalibrated_stick_does_not_hold_the_gate() {
+  UplinkControlGate gate;
+  gate.setCalibration(CalibrationData());
+  UplinkPacket idle;
+  idle.stickXPercent = 30;
+  idle.stickYPercent = -30;
+  TEST_ASSERT_TRUE(rearmsWith(&gate, idle));
+}
+
+void test_uncalibrated_analogs_still_wait_for_buttons() {
+  UplinkControlGate gate;
+  gate.setCalibration(CalibrationData());
+  UplinkPacket held;
+  held.buttonMask = 1u << Buttons::kBumper;
+  TEST_ASSERT_FALSE(rearmsWith(&gate, held));
+}
+
+void test_calibrated_trigger_and_stick_still_hold_the_gate() {
+  UplinkControlGate gate;
+  gate.setCalibration(fullyCalibrated());
+  UplinkPacket pulled;
+  pulled.triggerPercent = 50;
+  TEST_ASSERT_FALSE(rearmsWith(&gate, pulled));
+
+  UplinkControlGate stickGate;
+  stickGate.setCalibration(fullyCalibrated());
+  UplinkPacket pushed;
+  pushed.stickYPercent = 40;
+  TEST_ASSERT_FALSE(rearmsWith(&stickGate, pushed));
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_controls_pass_through_with_menu_closed);
@@ -245,5 +313,9 @@ int main(int, char **) {
   RUN_TEST(test_open_combo_leaves_other_buttons_alone);
   RUN_TEST(test_releasing_one_combo_button_keeps_the_other_held_back);
   RUN_TEST(test_open_combo_with_staggered_press);
+  RUN_TEST(test_uncalibrated_trigger_does_not_hold_the_gate);
+  RUN_TEST(test_uncalibrated_stick_does_not_hold_the_gate);
+  RUN_TEST(test_uncalibrated_analogs_still_wait_for_buttons);
+  RUN_TEST(test_calibrated_trigger_and_stick_still_hold_the_gate);
   return UNITY_END();
 }

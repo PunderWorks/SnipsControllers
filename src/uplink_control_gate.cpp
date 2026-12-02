@@ -1,5 +1,6 @@
 #include "uplink_control_gate.h"
 
+#include "activity.h"
 #include "buttons.h"
 
 namespace {
@@ -10,6 +11,11 @@ constexpr uint16_t kOpenComboMask =
 int magnitude(int value) { return value < 0 ? -value : value; }
 
 }  // namespace
+
+void UplinkControlGate::setCalibration(const CalibrationData &data) {
+  triggerCalibrated_ = isTriggerCalibrated(data);
+  stickCalibrated_ = isStickCalibrated(data);
+}
 
 bool UplinkControlGate::apply(UplinkPacket *packet, bool menuOpen) {
   const uint16_t combo = packet->buttonMask & kOpenComboMask;
@@ -42,8 +48,13 @@ void UplinkControlGate::clearControls(UplinkPacket *packet) {
   for (int16_t &rate : packet->rateDeciDps) rate = 0;
 }
 
-bool UplinkControlGate::atRest(const UplinkPacket &packet) {
-  return packet.buttonMask == 0 && packet.triggerPercent <= kRestPercent &&
-         magnitude(packet.stickXPercent) <= kRestPercent &&
-         magnitude(packet.stickYPercent) <= kRestPercent;
+bool UplinkControlGate::atRest(const UplinkPacket &packet) const {
+  if (packet.buttonMask != 0) return false;
+  if (triggerCalibrated_ && packet.triggerPercent > kRestPercent) return false;
+  if (stickCalibrated_ &&
+      (magnitude(packet.stickXPercent) > kRestPercent ||
+       magnitude(packet.stickYPercent) > kRestPercent)) {
+    return false;
+  }
+  return true;
 }

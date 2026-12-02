@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "calibration.h"
 #include "packet.h"
 
 // Safety gate between the controller's inputs and what Amidala sees: while
@@ -17,7 +18,10 @@
 // After the menu closes, controls stay blocked until every button is
 // released and the trigger and stick are back at rest, so the Bumper press
 // that closed the menu, or a stick still pushed from scrolling, doesn't
-// reach the droid the moment the menu shuts.
+// reach the droid the moment the menu shuts. An uncalibrated trigger or
+// stick is left out of that rest check (as in activity.h): its reading
+// means nothing, and an uncalibrated trigger rests near 50%, which would
+// otherwise keep every control blocked for good after one menu visit.
 //
 // The menu's open combo (Left Up + Left Down together) is held back too:
 // once both are down, neither goes out until both are released, so
@@ -29,6 +33,10 @@ class UplinkControlGate {
   // percent (the stick's own deadzone already zeroes it near center; the
   // trigger has no deadzone, so it gets a little slack).
   static constexpr int kRestPercent = 5;
+
+  // Call at boot and after every calibration change. Until then both the
+  // trigger and stick are treated as calibrated (the strict choice).
+  void setCalibration(const CalibrationData &data);
 
   // Applies the gate to `packet` in place, given whether a menu screen is
   // open this tick. Call once per uplink built, with its control inputs
@@ -44,10 +52,13 @@ class UplinkControlGate {
   // Clears `packet`'s buttons, trigger, stick and IMU fields.
   static void clearControls(UplinkPacket *packet);
 
-  // True if no button is pressed and the trigger and stick are at rest.
-  static bool atRest(const UplinkPacket &packet);
+  // True if no button is pressed and the trigger and stick are at rest,
+  // counting each analog input only if it's calibrated.
+  bool atRest(const UplinkPacket &packet) const;
 
  private:
   bool blocking_ = false;
   bool comboHeld_ = false;
+  bool triggerCalibrated_ = true;
+  bool stickCalibrated_ = true;
 };
