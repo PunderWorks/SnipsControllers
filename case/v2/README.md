@@ -42,10 +42,10 @@ case/v2/
   its outer face. Sized for the Surphy braided cord straps: 3.35 mm cord, 17 x 8 mm slider, 14 x 9.35 x 30 mm
   connector. A 3.5 mm rib (`strap_rib`) separates it from the pocket, 2 mm behind the trigger relief.
 - **Spare cells (std).** Four 14500 cells stand in 15.2 mm bores (`cell_bore_d`, 0.35 mm radial clearance) spaced evenly
-  across the front (`cell_pitch`). The bores are 53.5 mm deep for protected button-top cells (`cell_len`), and each
-  cell stands 10 mm proud (`cell_proud`) so you can pinch it out. To keep the case symmetric about the hinge, the
+  across the front (`cell_pitch`). The bores are 41 mm deep, set from the cell length (`cell_len`, 51 mm: the
+  Keeppower 1300 mAh cells measured 50-51 mm), so each cell stands 10 mm proud (`cell_proud`) to pinch it out. To keep the case symmetric about the hinge, the
   controllers sit 9.15 mm behind the case centreline (`ctrl_dy`), and everything that follows them uses it.
-- **Cell hold-down (std).** `LidInsert` has a 12 mm pad over each cell, `hold_gap` (0.6 mm) above its top, so the cells
+- **Cell hold-down (std).** `LidInsert` has a 12 mm pad over each cell, `cell_gap` (1.1 mm) above its top, so the cells
   can't fall out of their bores when the case is upside down.
 - **Magnets.** Two pairs, 6 mm discs, N52: 6 x 3 mm in std and 6 x 2 mm in pouch (`mag_d`, `mag_t`). Estimated pull at a
   0.6 mm face gap, using the same surface-charge model as v1: std about 16.6 N for both pairs (about 14.6 N at the lid's

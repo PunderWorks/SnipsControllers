@@ -14,3 +14,10 @@ LidInsert      STEP raw + print; print size 131.2 x 56.7 x 16.9 mm; ceiling side
 Fusion archive: ../fusion/SnipsCase_v2_Std.f3d (export_f3d).
 3MF: print/3mf/*.3mf built from print/stl by case/v2/tools/make_3mf.py (all part meshes closed).
 Reference controllers and spare cells not exported: the controllers come from shell/v2.x/export/step, the cells are plain 14.5 x 53.5 mm cylinders (Cells_Ref).
+
+2026-12-02, from Fusion document "Snips Case standard v4" + unsaved edits, for the measured cells (Keeppower 1300 mAh,
+50-51 mm): cell_len 53.5 -> 51 mm, so the bores are 41 mm deep (cells still 10 mm proud); new cell_gap 1.1 mm from each
+cell pad to the cell top (0.6 mm left with 0.5 mm felt). Controller pads unchanged (hold_gap 0.6 mm).
+Insert, LidInsert: raw + print STL/STEP and 3MF re-exported (LidInsert print height 16.9 -> 16.4 mm).
+Body, Lid: geometry unchanged (re-export differed only in timestamps; kept as committed). ../fusion/SnipsCase_v2_Std.f3d re-exported.
+Checks: no interference with the cells, lid swing first contact 105.5 deg (the stop), LidInsert clear.
