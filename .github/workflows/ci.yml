@@ -27,6 +27,7 @@ jobs:
               - 'platformio.ini'
               - 'scripts/firmware_version.py'
               - 'scripts/native_coverage_linkflags.py'
+              - 'scripts/native_sanitizers.py'
               - '.github/workflows/ci.yml'
             pcb:
               - 'PCB/**'
@@ -151,8 +152,22 @@ jobs:
       - name: Install PlatformIO
         run: pip install --upgrade platformio gcovr
 
+      # The native tests run under AddressSanitizer and UBSan
+      # (scripts/native_sanitizers.py). PlatformIO's test runner doesn't show a
+      # test program's stderr, so a finding only shows up as an ERRORED suite
+      # ("signal SIGHUP": the sanitizer exits with status 1). Write the reports
+      # to files instead, and print them if the run fails.
       - name: Run native unit tests
-        run: pio test -e native
+        env:
+          ASAN_OPTIONS: log_path=${{ github.workspace }}/sanitizer-logs/asan
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ github.workspace }}/sanitizer-logs/ubsan
+        run: |
+          mkdir -p sanitizer-logs
+          pio test -e native
+
+      - name: Print sanitizer reports
+        if: failure()
+        run: cat sanitizer-logs/* 2>/dev/null || echo "No sanitizer reports."
 
       - name: Coverage report
         run: |
