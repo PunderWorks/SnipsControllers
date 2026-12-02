@@ -1,0 +1,16 @@
+2026-12-02: exported from Fusion document "Snips Case Pouch v3"
+Body           raw + print STL, 1 bodies, 15372 triangles
+Body_Blue      raw + print STL, 18 bodies, 3000 triangles
+Body_Grey      raw + print STL, 4 bodies, 972 triangles
+Body           STEP raw + print; print size 137.1 x 57.4 x 76.2 mm; floor on the bed, open top up (as modelled)
+Lid            raw + print STL, 1 bodies, 7340 triangles
+Lid_Blue       raw + print STL, 28 bodies, 4292 triangles
+Lid_Red        raw + print STL, 1 bodies, 140 triangles
+Lid            STEP raw + print; print size 137.1 x 57.4 x 33.5 mm; dome top on the bed (pie panels on the first layers), rim up
+Insert         raw + print STL, 1 bodies, 2540 triangles
+Insert         STEP raw + print; print size 128.7 x 42.6 x 70.2 mm; floor on the bed, pockets up (as modelled)
+LidInsert      raw + print STL, 1 bodies, 864 triangles
+LidInsert      STEP raw + print; print size 124.4 x 38.4 x 9.9 mm; ceiling side on the bed, pads up
+Fusion archive: ../fusion/SnipsCase_v2_Pouch.f3d (export_f3d).
+3MF: print/3mf/*.3mf built from print/stl by case/v2/tools/make_3mf.py (all part meshes closed).
+Reference controllers not exported: the controllers come from shell/v2.x/export/step.

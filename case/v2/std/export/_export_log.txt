@@ -1,0 +1,16 @@
+2026-12-02: exported from Fusion document "Snips Case standard v3"
+Body           raw + print STL, 1 bodies, 15608 triangles
+Body_Blue      raw + print STL, 18 bodies, 2992 triangles
+Body_Grey      raw + print STL, 4 bodies, 964 triangles
+Body           STEP raw + print; print size 143.8 x 75.7 x 76.2 mm; floor on the bed, open top up (as modelled)
+Lid            raw + print STL, 1 bodies, 7968 triangles
+Lid_Blue       raw + print STL, 32 bodies, 4892 triangles
+Lid_Red        raw + print STL, 1 bodies, 140 triangles
+Lid            STEP raw + print; print size 143.8 x 75.7 x 33.5 mm; dome top on the bed (pie panels on the first layers), rim up
+Insert         raw + print STL, 1 bodies, 3780 triangles
+Insert         STEP raw + print; print size 135.4 x 60.9 x 70.2 mm; floor on the bed, pockets up (as modelled)
+LidInsert      raw + print STL, 1 bodies, 2356 triangles
+LidInsert      STEP raw + print; print size 131.2 x 56.7 x 16.9 mm; ceiling side on the bed, pads up
+Fusion archive: ../fusion/SnipsCase_v2_Std.f3d (export_f3d).
+3MF: print/3mf/*.3mf built from print/stl by case/v2/tools/make_3mf.py (all part meshes closed).
+Reference controllers and spare cells not exported: the controllers come from shell/v2.x/export/step, the cells are plain 14.5 x 53.5 mm cylinders (Cells_Ref).
