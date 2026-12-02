@@ -36,6 +36,7 @@
 #include "status_led.h"
 #include "status_screen.h"
 #include "xbee_control.h"
+#include "xbee_status.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
 // subsystem files under src/ + include/; this file just owns real
@@ -342,12 +343,45 @@ void printBatteryReading() {
       batteryLevelFilter.percent());
 }
 
+// "xbee" command: why a droid shows "Searching...". AI says whether the
+// radio joined and, if not, why (see xbee_status.h); CH 0 and MY FFFE also
+// mean not joined. ID is the PAN this controller is set to, OP the one it's
+// actually on.
+void printXbeeHex(const char *command) {
+  uint8_t value[8];
+  uint8_t length = 0;
+  Serial.printf(" %s ", command);
+  if (!xbeeControl.queryRaw(command, value, sizeof(value), &length)) {
+    Serial.print("?");
+    return;
+  }
+  for (uint8_t i = 0; i < length; ++i) Serial.printf("%02X", value[i]);
+}
+
+void printXbeeStatus() {
+  uint8_t ai = 0;
+  uint8_t length = 0;
+  if (!xbeeControl.queryRaw("AI", &ai, 1, &length) || length != 1) {
+    Serial.println("XBee: no answer (no carrier, or asleep)");
+    return;
+  }
+  Serial.printf("XBee AI %02X: %s\n", ai, XbeeStatus::associationText(ai));
+  Serial.print("XBee");
+  printXbeeHex("ID");
+  printXbeeHex("OP");
+  printXbeeHex("CH");
+  printXbeeHex("MY");
+  printXbeeHex("EE");
+  Serial.println();
+}
+
 // Bring-up commands from the serial monitor (see serial_command.h).
 void handleSerialCommands() {
   while (Serial.available() > 0) {
     const SerialCommand command =
         serialCommandReader.feed(static_cast<char>(Serial.read()));
     if (command == SerialCommand::kBattery) printBatteryReading();
+    if (command == SerialCommand::kXbee) printXbeeStatus();
     if (command == SerialCommand::kDebug) {
       debugLogEnabled = !debugLogEnabled;
       Serial.println(debugLogEnabled ? "Debug log on." : "Debug log off.");

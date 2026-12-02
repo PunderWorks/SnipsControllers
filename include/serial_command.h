@@ -17,6 +17,9 @@ enum class SerialCommand {
   // "debug": toggle the once-a-second telemetry log (battery, trigger,
   // stick, IMU, power state). Off after every boot.
   kDebug,
+  // "xbee": print the XBee's join state (AI, with its meaning), PAN IDs,
+  // channel, network address and encryption setting.
+  kXbee,
 };
 
 class SerialCommandReader {

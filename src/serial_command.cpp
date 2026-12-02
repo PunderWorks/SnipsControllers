@@ -20,6 +20,7 @@ SerialCommand SerialCommandReader::feed(char c) {
     if (std::strcmp(line_, "hang") == 0) command = SerialCommand::kHang;
     if (std::strcmp(line_, "battery") == 0) command = SerialCommand::kBattery;
     if (std::strcmp(line_, "debug") == 0) command = SerialCommand::kDebug;
+    if (std::strcmp(line_, "xbee") == 0) command = SerialCommand::kXbee;
   }
   length_ = 0;
   overflowed_ = false;

@@ -54,6 +54,11 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   // Returns false on query failure, leaving outDbm untouched.
   bool queryLocalRssiDbm(int *outDbm);
 
+  // Reads any AT parameter's raw value, for the `xbee` serial command's
+  // status dump. Returns false on query failure.
+  bool queryRaw(const char *command, uint8_t *outValue, uint8_t capacity,
+                uint8_t *outLength);
+
   // Passthroughs to the API over the owned link — see xbee_api.h.
   // XbeeControl is kept as the single facade over the one physical XBee
   // connection rather than SnipsController.ino owning a second one.

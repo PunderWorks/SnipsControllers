@@ -80,6 +80,12 @@ void test_debug_line_returns_debug() {
   TEST_ASSERT_TRUE(feedAll(&reader, "debu\n") == SerialCommand::kNone);
 }
 
+void test_xbee_line_returns_xbee() {
+  SerialCommandReader reader;
+  TEST_ASSERT_TRUE(feedAll(&reader, "xbee\n") == SerialCommand::kXbee);
+  TEST_ASSERT_TRUE(feedAll(&reader, "XBee\r\n") == SerialCommand::kXbee);
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_hang_line_returns_hang);
@@ -90,5 +96,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_overlong_line_is_dropped_whole);
   RUN_TEST(test_battery_line_returns_battery);
   RUN_TEST(test_debug_line_returns_debug);
+  RUN_TEST(test_xbee_line_returns_xbee);
   return UNITY_END();
 }

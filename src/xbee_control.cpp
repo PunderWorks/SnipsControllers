@@ -152,6 +152,12 @@ bool XbeeControl::queryPanId(char *outHex, size_t outHexCapacity) {
   return true;
 }
 
+bool XbeeControl::queryRaw(const char *command, uint8_t *outValue,
+                           uint8_t capacity, uint8_t *outLength) {
+  return api_.sendAtCommand(command, nullptr, 0, outValue, capacity,
+                            outLength);
+}
+
 bool XbeeControl::queryLocalRssiDbm(int *outDbm) {
   uint8_t value[1];
   uint8_t valueLength = 0;
