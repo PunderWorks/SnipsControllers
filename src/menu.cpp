@@ -131,20 +131,17 @@ void MenuController::open() {
   mainMenuIndex_ = 0;
 }
 
-void MenuController::updateOpenCombo(bool comboButtonAPressed,
-                                     bool comboButtonBPressed,
-                                     unsigned long nowMs) {
-  if (comboButtonAPressed && comboButtonBPressed) {
-    if (!comboHeld_) {
-      comboHeld_ = true;
-      comboStartMs_ = nowMs;
-    } else if (nowMs - comboStartMs_ >= kOpenComboHoldMs) {
-      open();
-      comboHeld_ = false;  // avoid immediately retriggering
-    }
-  } else {
-    comboHeld_ = false;
+void MenuController::toggle() {
+  if (screen_ == MenuScreen::kInactive) {
+    open();
+    return;
   }
+  // Every screen backs out toward kInactive; the bound only guards against
+  // a future screen whose Back doesn't.
+  for (int i = 0; i < 16 && screen_ != MenuScreen::kInactive; ++i) {
+    onBack();
+  }
+  screen_ = MenuScreen::kInactive;
 }
 
 void MenuController::onUp() {

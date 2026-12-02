@@ -1,12 +1,8 @@
 #include "uplink_control_gate.h"
 
 #include "activity.h"
-#include "buttons.h"
 
 namespace {
-
-constexpr uint16_t kOpenComboMask =
-    static_cast<uint16_t>((1u << Buttons::kLeftUp) | (1u << Buttons::kLeftDown));
 
 int magnitude(int value) { return value < 0 ? -value : value; }
 
@@ -18,22 +14,12 @@ void UplinkControlGate::setCalibration(const CalibrationData &data) {
 }
 
 bool UplinkControlGate::apply(UplinkPacket *packet, bool menuOpen) {
-  const uint16_t combo = packet->buttonMask & kOpenComboMask;
-  if (combo == kOpenComboMask) {
-    comboHeld_ = true;
-  } else if (combo == 0) {
-    comboHeld_ = false;
-  }
   if (menuOpen) {
     blocking_ = true;
   } else if (blocking_ && atRest(*packet)) {
     blocking_ = false;
   }
-  if (blocking_) {
-    clearControls(packet);
-  } else if (comboHeld_) {
-    packet->buttonMask &= static_cast<uint16_t>(~kOpenComboMask);
-  }
+  if (blocking_) clearControls(packet);
   return !blocking_;
 }
 

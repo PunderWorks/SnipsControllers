@@ -11,10 +11,7 @@ void tearDown(void) {}
 
 namespace {
 
-void openMenu(MenuController *menu) {
-  menu->updateOpenCombo(true, true, 0);
-  menu->updateOpenCombo(true, true, 1000);
-}
+void openMenu(MenuController *menu) { menu->toggle(); }
 
 // Robust to reordering MainMenuItem — scrolls down from the first item
 // rather than hardcoding a specific number of onDown() calls.
@@ -108,30 +105,51 @@ void test_starts_inactive() {
   TEST_ASSERT_TRUE(MenuScreen::kInactive == menu.currentScreen());
 }
 
-void test_combo_held_shorter_than_threshold_does_not_open() {
+void test_toggle_opens_main_menu_from_inactive() {
   MenuController menu;
-  menu.updateOpenCombo(true, true, 0);
-  menu.updateOpenCombo(true, true, 999);
-  TEST_ASSERT_TRUE(MenuScreen::kInactive == menu.currentScreen());
-}
-
-void test_combo_held_past_threshold_opens_main_menu() {
-  MenuController menu;
-  menu.updateOpenCombo(true, true, 0);
-  menu.updateOpenCombo(true, true, 1000);
+  menu.toggle();
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
 }
 
-void test_combo_releasing_before_threshold_resets_timer() {
+void test_toggle_closes_from_main_menu() {
   MenuController menu;
-  menu.updateOpenCombo(true, true, 0);
-  menu.updateOpenCombo(true, false, 500);  // released early
-  menu.updateOpenCombo(true, true, 1000);  // re-held, only 0ms elapsed so far
+  menu.toggle();
+  menu.toggle();
   TEST_ASSERT_TRUE(MenuScreen::kInactive == menu.currentScreen());
-  menu.updateOpenCombo(true, true, 1999);
+}
+
+// Closes from deep in a flow, not just one level back.
+void test_toggle_closes_from_a_nested_screen() {
+  MenuController menu;
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
+  TEST_ASSERT_TRUE(MenuScreen::kCalibrateStick == menu.currentScreen());
+  menu.toggle();
   TEST_ASSERT_TRUE(MenuScreen::kInactive == menu.currentScreen());
-  menu.updateOpenCombo(true, true, 2000);
+}
+
+// Closing runs each screen's Back handling: a calibration in progress is
+// discarded, not saved, and starts fresh next time.
+void test_toggle_mid_calibration_discards_it() {
+  MenuController menu;
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
+  menu.onEnter(0, 2000, 2100);  // confirm center, now rolling
+  menu.toggle();
+  int cx, cy, minX, maxX, minY, maxY;
+  TEST_ASSERT_FALSE(menu.consumeNewStickCalibration(&cx, &cy, &minX, &maxX,
+                                                    &minY, &maxY));
+  openCalibrationMenuItem(&menu, CalibrationMenuItem::kStickCalibration);
+  TEST_ASSERT_TRUE(StickCalibrationFlow::Step::kAwaitingCenter ==
+                    menu.stickCalibrationStep());
+}
+
+// After closing, the next toggle opens a fresh main menu at the top.
+void test_toggle_reopens_at_top_of_main_menu() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kTests);
+  menu.toggle();
+  menu.toggle();
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MainMenuItem::kSwitchDroid == menu.selectedMainMenuItem());
 }
 
 // ---- main menu navigation --------------------------------------------------
@@ -2470,9 +2488,11 @@ void test_render_droid_options_legacy_hex_key() {
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_starts_inactive);
-  RUN_TEST(test_combo_held_shorter_than_threshold_does_not_open);
-  RUN_TEST(test_combo_held_past_threshold_opens_main_menu);
-  RUN_TEST(test_combo_releasing_before_threshold_resets_timer);
+  RUN_TEST(test_toggle_opens_main_menu_from_inactive);
+  RUN_TEST(test_toggle_closes_from_main_menu);
+  RUN_TEST(test_toggle_closes_from_a_nested_screen);
+  RUN_TEST(test_toggle_mid_calibration_discards_it);
+  RUN_TEST(test_toggle_reopens_at_top_of_main_menu);
   RUN_TEST(test_up_down_noop_while_inactive);
   RUN_TEST(test_down_cycles_through_every_main_menu_item_in_order);
   RUN_TEST(test_up_wraps_around_main_menu);
