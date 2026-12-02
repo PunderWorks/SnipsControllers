@@ -69,14 +69,16 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   // Passthroughs to the API over the owned link — see xbee_api.h.
   // XbeeControl is kept as the single facade over the one physical XBee
   // connection rather than SnipsController.ino owning a second one.
-  void sendPacket(const uint8_t *payload, uint16_t payloadLength) {
-    api_.sendPacket(payload, payloadLength);
+  void sendPacket(const uint8_t *payload, uint16_t payloadLength,
+                  bool reliable = true) {
+    api_.sendPacket(payload, payloadLength, reliable);
   }
   bool pollForPacket(uint8_t *outPayload, uint16_t outPayloadCapacity,
                      uint16_t *outPayloadLength) {
     return api_.pollForPacket(outPayload, outPayloadCapacity,
                               outPayloadLength);
   }
+  XbeeApi::UplinkStats takeUplinkStats() { return api_.takeUplinkStats(); }
 
  private:
   // Logs why an AT command in the droid switch failed (see

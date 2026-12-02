@@ -210,6 +210,81 @@ void test_send_packet_wraps_payload_in_transmit_request() {
   TEST_ASSERT_EQUAL(14 + 17, (int)link.written[0].size());
 }
 
+// The regular stream goes once, with no ACK/retries and no status frame,
+// so a frame the radio can't deliver can't hold up newer state.
+void test_stream_packet_has_no_ack_and_no_status() {
+  FakeLink link;
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  uint8_t payload[17] = {};
+  api.sendPacket(payload, sizeof(payload), /*reliable=*/false);
+  TEST_ASSERT_EQUAL_HEX8(0x00, link.written[0][1]);  // frame ID 0: no status
+  TEST_ASSERT_EQUAL_HEX8(XbeeFrame::kTxOptionDisableAck, link.written[0][13]);
+  TEST_ASSERT_EQUAL_UINT(0, api.takeUplinkStats().reliableSent);
+}
+
+void test_reliable_packet_keeps_acks_and_asks_for_status() {
+  FakeLink link;
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  uint8_t payload[17] = {};
+  api.sendPacket(payload, sizeof(payload));  // reliable by default
+  TEST_ASSERT_EQUAL_HEX8(0x02, link.written[0][1]);
+  TEST_ASSERT_EQUAL_HEX8(XbeeFrame::kTxOptionsDefault, link.written[0][13]);
+  TEST_ASSERT_EQUAL_UINT(1, api.takeUplinkStats().reliableSent);
+}
+
+std::vector<uint8_t> transmitStatus(uint8_t retries, uint8_t delivery) {
+  return {XbeeFrame::kFrameTypeTransmitStatus, 0x02, 0x00, 0x00, retries,
+          delivery, 0x00};
+}
+
+// Everything waiting is read in one poll, and the newest packet wins:
+// reading one frame per loop pass let them pile up behind each other.
+void test_poll_reads_everything_waiting_and_keeps_the_newest() {
+  FakeLink link;
+  link.incoming.push_back(receivePacket({1}));
+  link.incoming.push_back(transmitStatus(0, 0x00));
+  link.incoming.push_back(receivePacket({2}));
+  link.incoming.push_back(atResponse(0x01, "DB", 0, {40}));  // ignored
+  link.incoming.push_back(receivePacket({3}));
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  uint8_t out[4];
+  uint16_t outLength = 0;
+  TEST_ASSERT_TRUE(api.pollForPacket(out, sizeof(out), &outLength));
+  TEST_ASSERT_EQUAL_UINT16(1, outLength);
+  TEST_ASSERT_EQUAL_UINT8(3, out[0]);
+  TEST_ASSERT_TRUE(link.incoming.empty());
+}
+
+void test_poll_reads_at_most_a_bounded_number_of_frames() {
+  FakeLink link;
+  for (int i = 0; i < XbeeApi::kMaxFramesPerPoll + 2; ++i) {
+    link.incoming.push_back(receivePacket({static_cast<uint8_t>(i)}));
+  }
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  uint8_t out[4];
+  uint16_t outLength = 0;
+  TEST_ASSERT_TRUE(api.pollForPacket(out, sizeof(out), &outLength));
+  TEST_ASSERT_EQUAL_UINT8(XbeeApi::kMaxFramesPerPoll - 1, out[0]);
+  TEST_ASSERT_EQUAL(2, (int)link.incoming.size());  // left for next pass
+}
+
+void test_transmit_status_is_tallied_then_reset() {
+  FakeLink link;
+  link.incoming.push_back(transmitStatus(2, 0x00));
+  link.incoming.push_back(transmitStatus(1, 0x21));  // network ACK failure
+  XbeeApi api(&link, fakeClock, fakeIdle);
+  uint8_t out[4];
+  uint16_t outLength = 0;
+  TEST_ASSERT_FALSE(api.pollForPacket(out, sizeof(out), &outLength));
+  const XbeeApi::UplinkStats stats = api.takeUplinkStats();
+  TEST_ASSERT_EQUAL_UINT(3, stats.retries);
+  TEST_ASSERT_EQUAL_UINT(1, stats.failed);
+  TEST_ASSERT_EQUAL_HEX8(0x21, stats.lastFailureStatus);
+  const XbeeApi::UplinkStats again = api.takeUplinkStats();
+  TEST_ASSERT_EQUAL_UINT(0, again.retries);
+  TEST_ASSERT_EQUAL_UINT(0, again.failed);
+}
+
 void test_send_packet_drops_oversized_payload() {
   FakeLink link;
   XbeeApi api(&link, fakeClock, fakeIdle);
@@ -263,6 +338,11 @@ int main(int argc, char **argv) {
   RUN_TEST(test_success_clears_the_last_failure);
   RUN_TEST(test_at_command_truncates_value_to_capacity);
   RUN_TEST(test_send_packet_wraps_payload_in_transmit_request);
+  RUN_TEST(test_stream_packet_has_no_ack_and_no_status);
+  RUN_TEST(test_reliable_packet_keeps_acks_and_asks_for_status);
+  RUN_TEST(test_poll_reads_everything_waiting_and_keeps_the_newest);
+  RUN_TEST(test_poll_reads_at_most_a_bounded_number_of_frames);
+  RUN_TEST(test_transmit_status_is_tallied_then_reset);
   RUN_TEST(test_send_packet_drops_oversized_payload);
   RUN_TEST(test_poll_returns_receive_packet_payload);
   RUN_TEST(test_poll_ignores_other_frames_and_empty_link);

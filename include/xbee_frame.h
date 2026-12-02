@@ -57,6 +57,14 @@ bool parseAtCommandResponse(const uint8_t *frameData, uint16_t length,
 
 constexpr uint8_t kFrameTypeTransmitRequest = 0x10;
 constexpr uint8_t kFrameTypeReceivePacket = 0x90;
+constexpr uint8_t kFrameTypeTransmitStatus = 0x8B;
+
+// Transmit Request options (Digi XBee 3 Zigbee guide, frame 0x10). 0 uses
+// the TO default: MAC ACKs, retries and route repair. kTxOptionDisableAck
+// turns those off: a lost frame is simply lost, which suits a stream where
+// every frame carries the complete state and the next replaces it.
+constexpr uint8_t kTxOptionsDefault = 0x00;
+constexpr uint8_t kTxOptionDisableAck = 0x01;
 
 // The ZigBee coordinator's network address is always 0x0000; per Digi's
 // convention, a 64-bit destination of all-zero paired with this means
@@ -67,14 +75,32 @@ constexpr uint64_t kCoordinatorAddress64 = 0;
 constexpr uint16_t kCoordinatorAddress16 = 0x0000;
 
 // Builds a Transmit Request frame's data (type 0x10) into `outFrameData`,
-// addressed to dest64/dest16 (default: the coordinator, see above).
-// Returns the number of bytes written, or 0 if outCapacity is too small.
+// addressed to dest64/dest16 (default: the coordinator, see above), with
+// the given transmit options. A frameId of 0 tells the XBee not to send a
+// Transmit Status back. Returns the number of bytes written, or 0 if
+// outCapacity is too small.
 uint16_t buildTransmitRequestFrame(uint8_t *outFrameData,
                                    uint16_t outCapacity, uint8_t frameId,
                                    const uint8_t *payload,
                                    uint16_t payloadLength,
                                    uint64_t dest64 = kCoordinatorAddress64,
-                                   uint16_t dest16 = kCoordinatorAddress16);
+                                   uint16_t dest16 = kCoordinatorAddress16,
+                                   uint8_t options = kTxOptionsDefault);
+
+// A Transmit Status frame (type 0x8B), sent for a Transmit Request with a
+// nonzero frame ID once the XBee is done with it.
+struct TransmitStatus {
+  uint8_t frameId;
+  uint8_t retryCount;
+  uint8_t deliveryStatus;   // 0x00 = success; e.g. 0x01 MAC ACK failure,
+                            // 0x21 network ACK failure, 0x22 not joined
+  uint8_t discoveryStatus;  // 0x00 = no discovery overhead
+};
+
+// Parses a Transmit Status frame's data. Returns false if `frameData`
+// isn't a well-formed Transmit Status.
+bool parseTransmitStatus(const uint8_t *frameData, uint16_t length,
+                         TransmitStatus *out);
 
 struct ReceivePacket {
   uint64_t sourceAddress64;

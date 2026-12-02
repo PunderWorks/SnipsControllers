@@ -48,15 +48,33 @@ class XbeeApi {
   void describeLastFailure(char *out, size_t capacity) const;
 
   // Sends our own application payload to the coordinator as a Transmit
-  // Request (0x10). Fire-and-forget: the XBee's own ACK/retry handles
-  // reliability at the radio level.
-  void sendPacket(const uint8_t *payload, uint16_t payloadLength);
+  // Request (0x10). reliable uses the radio's ACKs and retries and asks for
+  // a Transmit Status (tallied in takeUplinkStats()); otherwise the frame
+  // goes once, with no ACK, retries or status, so a lost frame can't hold
+  // up the ones behind it. The regular state stream is unreliable; button
+  // changes and the shutdown notice are reliable.
+  void sendPacket(const uint8_t *payload, uint16_t payloadLength,
+                  bool reliable = true);
 
-  // Reads at most one queued frame, returning the payload of a Receive
-  // Packet (0x90). Frames of any other type are discarded. Returns false
-  // if nothing usable was read this call.
+  // Reads every frame already waiting (up to kMaxFramesPerPoll) and
+  // returns the payload of the newest Receive Packet (0x90): each carries
+  // the complete state, so older ones are stale. Transmit Status frames
+  // are tallied; other frame types are discarded. Returns false if no
+  // Receive Packet was read this call.
   bool pollForPacket(uint8_t *outPayload, uint16_t outPayloadCapacity,
                      uint16_t *outPayloadLength);
+
+  // How reliable uplinks fared since the last call, from their Transmit
+  // Status frames, for the `debug` log. Resets the tally.
+  struct UplinkStats {
+    unsigned reliableSent = 0;
+    unsigned retries = 0;            // summed retry counts
+    unsigned failed = 0;             // delivery status other than success
+    uint8_t lastFailureStatus = 0;   // Digi delivery status code
+  };
+  UplinkStats takeUplinkStats();
+
+  static constexpr int kMaxFramesPerPoll = 8;
 
  private:
   bool fail(AtFailure failure);
@@ -65,6 +83,7 @@ class XbeeApi {
   ClockFn clock_;
   IdleFn idle_;
   AtFailure lastFailure_ = AtFailure::kNone;
+  UplinkStats stats_;
   uint8_t lastErrorStatus_ = 0;
   char lastCommand_[3] = {};
 };

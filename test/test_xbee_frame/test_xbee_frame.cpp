@@ -149,6 +149,43 @@ void test_build_transmit_request_frame_returns_zero_when_buffer_too_small() {
 
 // ---- parseReceivePacket ---------------------------------------------------
 
+void test_build_transmit_request_frame_writes_options() {
+  uint8_t buf[32];
+  const uint8_t payload[] = {7};
+  // Default options: 0 (ACKs and retries per TO).
+  XbeeFrame::buildTransmitRequestFrame(buf, sizeof(buf), 0x02, payload, 1);
+  TEST_ASSERT_EQUAL_HEX8(XbeeFrame::kTxOptionsDefault, buf[13]);
+  // The stream's frames: no ACK or retries, and frame ID 0 for no status.
+  XbeeFrame::buildTransmitRequestFrame(
+      buf, sizeof(buf), 0, payload, 1, XbeeFrame::kCoordinatorAddress64,
+      XbeeFrame::kCoordinatorAddress16, XbeeFrame::kTxOptionDisableAck);
+  TEST_ASSERT_EQUAL_HEX8(0x00, buf[1]);
+  TEST_ASSERT_EQUAL_HEX8(0x01, buf[13]);
+}
+
+// ---- parseTransmitStatus ---------------------------------------------------
+
+void test_parse_transmit_status() {
+  // type, frame ID, dest16 (2), retries, delivery, discovery
+  const uint8_t frame[] = {0x8B, 0x02, 0x00, 0x00, 0x02, 0x21, 0x00};
+  XbeeFrame::TransmitStatus status;
+  TEST_ASSERT_TRUE(XbeeFrame::parseTransmitStatus(frame, sizeof(frame), &status));
+  TEST_ASSERT_EQUAL_HEX8(0x02, status.frameId);
+  TEST_ASSERT_EQUAL_UINT8(2, status.retryCount);
+  TEST_ASSERT_EQUAL_HEX8(0x21, status.deliveryStatus);  // network ACK failure
+  TEST_ASSERT_EQUAL_HEX8(0x00, status.discoveryStatus);
+}
+
+void test_parse_transmit_status_rejects_short_or_wrong_type() {
+  const uint8_t shortFrame[] = {0x8B, 0x02, 0x00, 0x00, 0x00, 0x00};
+  const uint8_t wrongType[] = {0x90, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00};
+  XbeeFrame::TransmitStatus status;
+  TEST_ASSERT_FALSE(
+      XbeeFrame::parseTransmitStatus(shortFrame, sizeof(shortFrame), &status));
+  TEST_ASSERT_FALSE(
+      XbeeFrame::parseTransmitStatus(wrongType, sizeof(wrongType), &status));
+}
+
 void test_parse_receive_packet_extracts_source_and_payload() {
   const uint8_t frame[] = {
       0x90,                                            // type
@@ -204,6 +241,9 @@ int main(int argc, char **argv) {
   RUN_TEST(test_build_transmit_request_frame_defaults_to_coordinator);
   RUN_TEST(test_build_transmit_request_frame_with_explicit_destination);
   RUN_TEST(test_build_transmit_request_frame_returns_zero_when_buffer_too_small);
+  RUN_TEST(test_build_transmit_request_frame_writes_options);
+  RUN_TEST(test_parse_transmit_status);
+  RUN_TEST(test_parse_transmit_status_rejects_short_or_wrong_type);
   RUN_TEST(test_parse_receive_packet_extracts_source_and_payload);
   RUN_TEST(test_parse_receive_packet_handles_empty_payload);
   RUN_TEST(test_parse_receive_packet_rejects_too_short_frame);

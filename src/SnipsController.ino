@@ -36,6 +36,7 @@
 #include "status_led.h"
 #include "status_screen.h"
 #include "xbee_control.h"
+#include "uplink_scheduler.h"
 #include "xbee_status.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
@@ -82,8 +83,16 @@ char deviceSerialLowBuf[9] = {};  // must outlive setup() — see its use below
 bool lastReportedPressed[Buttons::kCount] = {};
 unsigned long lastTelemetryLogMs = 0;
 constexpr unsigned long kTelemetryLogIntervalMs = 1000;
-unsigned long lastUplinkSendMs = 0;
-constexpr unsigned long kUplinkSendIntervalMs = 50;
+// When uplinks go out: the state stream plus sends on input changes (see
+// uplink_scheduler.h).
+UplinkScheduler uplinkScheduler;
+// Uplinks sent since the last `debug` telemetry line, by kind.
+unsigned uplinkStreamCount = 0;
+unsigned uplinkAnalogCount = 0;
+unsigned uplinkButtonCount = 0;
+// Motion Test's own IMU reads while the XBee sleeps, at the stream rate.
+constexpr unsigned long kUplinkSendIntervalMs =
+    UplinkScheduler::kStreamIntervalMs;
 unsigned long lastDownlinkMs = 0;  // 0 = never received one
 constexpr unsigned long kConnectionTimeoutMs = 5000;
 MenuScreen previousMenuScreen = MenuScreen::kInactive;
@@ -930,13 +939,12 @@ void loop() {
     }
   }
 
-  // Uplink: sent periodically over the radio, faster than the
-  // human-readable Serial telemetry below — this is what Amidala
-  // actually sees.
+  // Uplink: what Amidala actually sees. The full state goes out every
+  // 50 ms, and at once when a button, the trigger or the stick changes
+  // (uplink_scheduler.h), so a press doesn't wait for the next tick.
   // Nothing to send through while the XBee sleeps; Amidala sees the
   // controller go quiet, the same as if it were switched off.
-  if (!xbeeSleepRequested && now - lastUplinkSendMs >= kUplinkSendIntervalMs) {
-    lastUplinkSendMs = now;
+  if (!xbeeSleepRequested) {
 
     const bool menuActive =
         menuController.currentScreen() != MenuScreen::kInactive;
@@ -966,21 +974,33 @@ void loop() {
     uplink.batteryPercent = static_cast<uint8_t>(batteryPercent);
     uplink.chargeState = chargeState;
 
-    // Tilt and rotation for Amidala's bindings (see imu.h). Left at
-    // imuFlags 0 on boards without the ICM-42670-P.
-    ImuSample imu;
-    if (readImuSample(&imu)) {
-      menuController.onImuSample(imu, now);
-      fillUplinkImu(imu, &uplink);
-      imuMoving = imuShowsMotion(imu);
-      lastImuUplink = uplink;
-    }
+    const UplinkSend uplinkSend = uplinkScheduler.decide(uplink, now);
+    if (uplinkSend != UplinkSend::kNone) {
+      // Tilt and rotation for Amidala's bindings (see imu.h), read over I2C
+      // only for a packet that's going out. Left at imuFlags 0 on boards
+      // without the ICM-42670-P.
+      ImuSample imu;
+      if (readImuSample(&imu)) {
+        menuController.onImuSample(imu, now);
+        fillUplinkImu(imu, &uplink);
+        imuMoving = imuShowsMotion(imu);
+        lastImuUplink = uplink;
+      }
 
-    uint8_t uplinkBuf[Packet::kUplinkEncodedSize];
-    const size_t uplinkLength =
-        Packet::encodeUplink(uplink, uplinkBuf, sizeof(uplinkBuf));
-    if (uplinkLength > 0) {
-      xbeeControl.sendPacket(uplinkBuf, static_cast<uint16_t>(uplinkLength));
+      uint8_t uplinkBuf[Packet::kUplinkEncodedSize];
+      const size_t uplinkLength =
+          Packet::encodeUplink(uplink, uplinkBuf, sizeof(uplinkBuf));
+      if (uplinkLength > 0) {
+        // The stream and analog changes go without ACKs or retries, so a
+        // frame the radio can't deliver at once is dropped instead of
+        // delaying the newer state behind it. Button changes are reliable.
+        xbeeControl.sendPacket(uplinkBuf, static_cast<uint16_t>(uplinkLength),
+                               UplinkScheduler::isReliable(uplinkSend));
+        uplinkScheduler.markSent(uplink, now);
+        if (uplinkSend == UplinkSend::kStream) ++uplinkStreamCount;
+        if (uplinkSend == UplinkSend::kAnalogChange) ++uplinkAnalogCount;
+        if (uplinkSend == UplinkSend::kButtonChange) ++uplinkButtonCount;
+      }
     }
   }
 
@@ -1069,9 +1089,27 @@ void loop() {
       showText(faultScreen);
     }
 
+    // How the last second's uplinks went: counts by kind, and for the
+    // reliable ones (button changes) the radio's retries and failed
+    // deliveries. Retries or failures here mean the radio link itself is
+    // slow; none, with Amidala still lagging, puts the delay on its side.
+    const XbeeApi::UplinkStats uplinkStats = xbeeControl.takeUplinkStats();
+    const unsigned streamSent = uplinkStreamCount;
+    const unsigned analogSent = uplinkAnalogCount;
+    const unsigned buttonSent = uplinkButtonCount;
+    uplinkStreamCount = uplinkAnalogCount = uplinkButtonCount = 0;
+
     // Telemetry for bring-up, off unless the `debug` serial command turned
     // it on: a line set every second otherwise buries everything else.
     if (debugLogEnabled) {
+      Serial.printf("Uplink: %u stream, %u analog, %u button; %u retries, "
+                    "%u failed",
+                    streamSent, analogSent, buttonSent, uplinkStats.retries,
+                    uplinkStats.failed);
+      if (uplinkStats.failed > 0) {
+        Serial.printf(" (last status 0x%02X)", uplinkStats.lastFailureStatus);
+      }
+      Serial.println();
       Serial.print("Battery ");
       Serial.print(batteryPercent);
       Serial.print("% (");

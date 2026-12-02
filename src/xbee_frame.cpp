@@ -54,7 +54,8 @@ uint16_t XbeeFrame::buildTransmitRequestFrame(uint8_t *outFrameData,
                                               const uint8_t *payload,
                                               uint16_t payloadLength,
                                               uint64_t dest64,
-                                              uint16_t dest16) {
+                                              uint16_t dest16,
+                                              uint8_t options) {
   constexpr uint16_t kHeaderLength = 14;
   const uint16_t total = kHeaderLength + payloadLength;
   if (total > outCapacity) {
@@ -69,11 +70,26 @@ uint16_t XbeeFrame::buildTransmitRequestFrame(uint8_t *outFrameData,
   outFrameData[10] = static_cast<uint8_t>(dest16 >> 8);
   outFrameData[11] = static_cast<uint8_t>(dest16 & 0xFF);
   outFrameData[12] = 0;  // broadcast radius: 0 = max hops
-  outFrameData[13] = 0;  // options: default
+  outFrameData[13] = options;
   for (uint16_t i = 0; i < payloadLength; i++) {
     outFrameData[kHeaderLength + i] = payload[i];
   }
   return total;
+}
+
+bool XbeeFrame::parseTransmitStatus(const uint8_t *frameData,
+                                    uint16_t length, TransmitStatus *out) {
+  // type, frame ID, 16-bit destination (2), retry count, delivery status,
+  // discovery status
+  constexpr uint16_t kLength = 7;
+  if (length < kLength || frameData[0] != kFrameTypeTransmitStatus) {
+    return false;
+  }
+  out->frameId = frameData[1];
+  out->retryCount = frameData[4];
+  out->deliveryStatus = frameData[5];
+  out->discoveryStatus = frameData[6];
+  return true;
 }
 
 bool XbeeFrame::parseReceivePacket(const uint8_t *frameData, uint16_t length,

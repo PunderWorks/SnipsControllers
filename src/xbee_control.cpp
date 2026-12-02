@@ -162,8 +162,11 @@ bool XbeeControl::queryRaw(const char *command, uint8_t *outValue,
 bool XbeeControl::queryLocalRssiDbm(int *outDbm) {
   uint8_t value[1];
   uint8_t valueLength = 0;
+  // A local reply takes about a millisecond. This runs once a second in
+  // loop(), which sends nothing while it waits, so don't wait long.
+  constexpr unsigned long kRssiTimeoutMs = 30;
   if (!api_.sendAtCommand("DB", nullptr, 0, value, sizeof(value),
-                          &valueLength) ||
+                          &valueLength, kRssiTimeoutMs) ||
       valueLength != sizeof(value)) {
     return false;
   }
