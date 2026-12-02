@@ -57,7 +57,7 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   // Reads any AT parameter's raw value, for the `xbee` serial command's
   // status dump. Returns false on query failure.
   bool queryRaw(const char *command, uint8_t *outValue, uint8_t capacity,
-                uint8_t *outLength);
+                uint8_t *outLength, unsigned long timeoutMs = 200);
 
   // Whether an XBee answered at boot (see XbeeUart::begin()), and why the
   // last AT command failed (XbeeApi::describeLastFailure()).

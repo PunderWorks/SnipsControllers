@@ -359,9 +359,19 @@ void printXbeeHex(const char *command) {
 }
 
 void printXbeeStatus() {
+  // The carrier's own status lines, read live: ON/SLEEP is high while the
+  // XBee is awake, CTS low while it's ready to take bytes. SLEEP_RQ is our
+  // output (low = stay awake), reported as last driven.
+  Serial.printf("XBee pins: ON/SLEEP %s, CTS %s, SLEEP_RQ %s\n",
+                digitalRead(PinAssignment::kXbeeOnSleep) == HIGH ? "high (awake)"
+                                                                 : "low (asleep)",
+                digitalRead(PinAssignment::kXbeeCts) == LOW ? "low (ready)"
+                                                            : "high (not ready)",
+                xbeeSleepRequested ? "high" : "low");
   uint8_t ai = 0;
   uint8_t length = 0;
-  if (!xbeeControl.queryRaw("AI", &ai, 1, &length) || length != 1) {
+  // A full second, well past any AT reply, so a slow answer still shows.
+  if (!xbeeControl.queryRaw("AI", &ai, 1, &length, 1000) || length != 1) {
     char reason[40];
     xbeeControl.describeLastFailure(reason, sizeof(reason));
     Serial.printf("XBee: no answer (%s). Found at boot: %s. Sleep requested: "
