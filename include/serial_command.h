@@ -14,6 +14,9 @@ enum class SerialCommand {
   // millivolts, VSYS volts) and the battery percent, to check the reading
   // against a multimeter.
   kBattery,
+  // "debug": toggle the once-a-second telemetry log (battery, trigger,
+  // stick, IMU, power state). Off after every boot.
+  kDebug,
 };
 
 class SerialCommandReader {
