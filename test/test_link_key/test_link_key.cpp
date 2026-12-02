@@ -97,11 +97,13 @@ void test_hex_reads_back_as_the_typed_text() {
   TEST_ASSERT_TRUE(LinkKey::textFromHex("5232", text));
   TEST_ASSERT_EQUAL_STRING("R2", text);
   TEST_ASSERT_TRUE(LinkKey::textFromHex("4a4b", text));  // lowercase hex ok
-  TEST_ASSERT_EQUAL_STRING("JK", text);
+  TEST_ASSERT_EQUAL_STRING("JK", text);  // The dash is typeable too, so a key with one reads back as text.
+  TEST_ASSERT_TRUE(LinkKey::textFromHex("52322D4432", text));
+  TEST_ASSERT_EQUAL_STRING("R2-D2", text);
 }
 
 void test_round_trip_for_every_typeable_character() {
-  const char typeable[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const char typeable[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
   for (const char *c = typeable + 1; *c; ++c) {  // a lone space trims away
     char textIn[3] = {'X', *c, '\0'};
     char hex[LinkKey::kHexLength + 1];

@@ -164,10 +164,17 @@ class MenuController {
   void onUp();
   void onDown();
   void onBack();
-  // Left/Right only do anything on the Brightness screen. There are no
-  // Left/Right buttons; they come from the stick (see tick()).
+  // There are no Left/Right buttons; they come from the stick (see
+  // tick()). Left/Right step values on the Brightness screen, and Left
+  // deletes the last character on the text entry screens.
   void onLeft();
   void onRight();
+
+  // Finishes the text entry screen being shown (Macro1 — see
+  // SnipsController.ino): the droid name moves on to the PAN ID, the PAN
+  // ID to the encryption choice (refused while empty), and the link key
+  // is saved (entry starts over if it's empty). No-op on other screens.
+  void onDone();
 
   // Enter needs the current raw analog readings so the calibration
   // screens can capture a sample at the moment of confirmation; ignored
@@ -346,6 +353,8 @@ class MenuController {
   void confirmFactoryReset();
   void startLinkKeyEntry(bool editing);
   void finishLinkKeyEntry();
+  // The text entry widget behind the screen being shown, or nullptr.
+  TextEntryWidget *activeTextEntry();
   void onDroidOptionsEnter();
   void finishDroidEdit();
   void stepSelectedBrightness(int (*step)(int percent));

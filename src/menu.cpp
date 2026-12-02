@@ -292,12 +292,52 @@ void MenuController::onDown() {
 void MenuController::onLeft() {
   if (screen_ == MenuScreen::kBrightness) {
     stepSelectedBrightness(BrightnessLevel::decrease);
+  } else if (TextEntryWidget *entry = activeTextEntry()) {
+    entry->backspace();
   }
 }
 
 void MenuController::onRight() {
   if (screen_ == MenuScreen::kBrightness) {
     stepSelectedBrightness(BrightnessLevel::increase);
+  }
+}
+
+void MenuController::onDone() {
+  switch (screen_) {
+    case MenuScreen::kManageDroidsEnterName:
+      nameEntry_.finish();
+      panIdEntry_.reset(TextEntryWidget::CharSet::kHex,
+                        DroidEntry::kMaxPanIdLength);
+      screen_ = MenuScreen::kManageDroidsEnterPanId;
+      break;
+
+    case MenuScreen::kManageDroidsEnterPanId:
+      if (panIdEntry_.length() == 0) {
+        // An empty PAN ID would pad out to all zeros — the "unconfigured"
+        // value Factory Reset uses — so stay on the entry instead.
+        break;
+      }
+      panIdEntry_.finish();
+      encryptionChoiceOn_ = false;
+      screen_ = MenuScreen::kManageDroidsEnterEncryption;
+      break;
+
+    case MenuScreen::kManageDroidsEnterLinkKey:
+      finishLinkKeyEntry();
+      break;
+
+    default:
+      break;
+  }
+}
+
+TextEntryWidget *MenuController::activeTextEntry() {
+  switch (screen_) {
+    case MenuScreen::kManageDroidsEnterName: return &nameEntry_;
+    case MenuScreen::kManageDroidsEnterPanId: return &panIdEntry_;
+    case MenuScreen::kManageDroidsEnterLinkKey: return &linkKeyEntry_;
+    default: return nullptr;
   }
 }
 
@@ -546,28 +586,13 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       }
       break;
 
+    // Enter adds the highlighted character; onDone() finishes the field.
     case MenuScreen::kManageDroidsEnterName:
       nameEntry_.commitChar();
-      if (nameEntry_.done()) {
-        panIdEntry_.reset(TextEntryWidget::CharSet::kHex,
-                          DroidEntry::kMaxPanIdLength);
-        screen_ = MenuScreen::kManageDroidsEnterPanId;
-      }
       break;
 
     case MenuScreen::kManageDroidsEnterPanId:
       panIdEntry_.commitChar();
-      if (panIdEntry_.done()) {
-        if (panIdEntry_.length() == 0) {
-          // An empty PAN ID would pad out to all zeros — the "unconfigured"
-          // value Factory Reset uses — so start the entry over instead.
-          panIdEntry_.reset(TextEntryWidget::CharSet::kHex,
-                            DroidEntry::kMaxPanIdLength);
-          break;
-        }
-        encryptionChoiceOn_ = false;
-        screen_ = MenuScreen::kManageDroidsEnterEncryption;
-      }
       break;
 
     case MenuScreen::kManageDroidsEnterEncryption:
@@ -583,7 +608,6 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
 
     case MenuScreen::kManageDroidsEnterLinkKey:
       linkKeyEntry_.commitChar();
-      if (linkKeyEntry_.done()) finishLinkKeyEntry();
       break;
 
     case MenuScreen::kManageDroidsOptions:
@@ -710,7 +734,7 @@ void MenuController::startLinkKeyEntry(bool editing) {
 }
 
 // A key that's empty (or only spaces) isn't usable (see link_key.h), so
-// entry starts over, the same way an empty PAN ID does.
+// entry starts over.
 void MenuController::finishLinkKeyEntry() {
   char hex[LinkKey::kHexLength + 1];
   char normalized[LinkKey::kHexLength + 1];
@@ -720,6 +744,7 @@ void MenuController::finishLinkKeyEntry() {
                         LinkKey::kMaxTextLength);
     return;
   }
+  linkKeyEntry_.finish();
   if (editingLinkKey_) {
     droidStore_.setLinkKey(droidListIndex_, hex);
     droidStore_.setEncrypted(droidListIndex_, true);
@@ -899,13 +924,18 @@ namespace {
 void renderTextEntryLine(const TextEntryWidget &widget, ScreenBuffer *screen,
                          int lineIndex) {
   char line[ScreenBuffer::kMaxLineLength + 1];
-  if (widget.isDoneSelected()) {
-    std::snprintf(line, sizeof(line), "%s[DONE]", widget.text());
-  } else {
-    std::snprintf(line, sizeof(line), "%s[%c]", widget.text(),
-                  widget.currentChar());
-  }
+  std::snprintf(line, sizeof(line), "%s[%c]", widget.text(),
+                widget.currentChar());
   screen->setLine(lineIndex, line);
+}
+
+// The button hints every text entry screen shows, on four lines from
+// firstLine.
+void renderTextEntryHints(ScreenBuffer *screen, int firstLine) {
+  screen->setLine(firstLine, "Up/Down: letter");
+  screen->setLine(firstLine + 1, "Click: add letter");
+  screen->setLine(firstLine + 2, "Stick left: delete");
+  screen->setLine(firstLine + 3, "Macro1: done");
 }
 
 // Formats a power timeout as "Never" for PowerConfigOptions::kNever,
@@ -930,20 +960,14 @@ void renderLinkKeyEntry(const MenuController &menu, ScreenBuffer *screen) {
                                            : "Add Droid: Link Key");
   screen->setLine(1, entry.text());
   char line[ScreenBuffer::kMaxLineLength + 1];
-  if (entry.isDoneSelected()) {
-    std::snprintf(line, sizeof(line), "Next: [DONE]");
-  } else {
-    std::snprintf(line, sizeof(line), "Next: [%c]", entry.currentChar());
-  }
+  std::snprintf(line, sizeof(line), "Next: [%c]", entry.currentChar());
   screen->setLine(2, line);
-  std::snprintf(line, sizeof(line), "%u/%u chars",
+  std::snprintf(line, sizeof(line), "%u/%u (longer=safer)",
                 static_cast<unsigned>(entry.length()),
                 static_cast<unsigned>(LinkKey::kMaxTextLength));
   screen->setLine(3, line);
-  screen->setLine(4, "Longer is stronger");
-  screen->setLine(5, "Up/Down: letter");
-  screen->setLine(6, "Click: next");
-  screen->setLine(7, "Back: cancel");
+  // No room for "Back: cancel" here; Bumper is Back on every screen.
+  renderTextEntryHints(screen, 4);
 }
 
 const char *switchResultText(DroidSwitchResult result) {
@@ -1084,17 +1108,15 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
     case MenuScreen::kManageDroidsEnterName:
       screen->setLine(0, "Add Droid: Name");
       renderTextEntryLine(menu.nameEntry(), screen, 1);
-      screen->setLine(2, "Up/Down: letter");
-      screen->setLine(3, "Click: next");
-      screen->setLine(4, "Back: delete/exit");
+      renderTextEntryHints(screen, 2);
+      screen->setLine(6, "Back: cancel");
       break;
 
     case MenuScreen::kManageDroidsEnterPanId:
       screen->setLine(0, "Add Droid: PAN ID");
       renderTextEntryLine(menu.panIdEntry(), screen, 1);
-      screen->setLine(2, "Up/Down: letter");
-      screen->setLine(3, "Click: next");
-      screen->setLine(4, "Back: delete/exit");
+      renderTextEntryHints(screen, 2);
+      screen->setLine(6, "Back: cancel");
       break;
 
     case MenuScreen::kManageDroidsEnterEncryption:
