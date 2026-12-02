@@ -59,6 +59,13 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   bool queryRaw(const char *command, uint8_t *outValue, uint8_t capacity,
                 uint8_t *outLength);
 
+  // Whether an XBee answered at boot (see XbeeUart::begin()), and why the
+  // last AT command failed (XbeeApi::describeLastFailure()).
+  bool present() const { return link_.present(); }
+  void describeLastFailure(char *out, size_t capacity) const {
+    api_.describeLastFailure(out, capacity);
+  }
+
   // Passthroughs to the API over the owned link — see xbee_api.h.
   // XbeeControl is kept as the single facade over the one physical XBee
   // connection rather than SnipsController.ino owning a second one.

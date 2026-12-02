@@ -362,7 +362,13 @@ void printXbeeStatus() {
   uint8_t ai = 0;
   uint8_t length = 0;
   if (!xbeeControl.queryRaw("AI", &ai, 1, &length) || length != 1) {
-    Serial.println("XBee: no answer (no carrier, or asleep)");
+    char reason[40];
+    xbeeControl.describeLastFailure(reason, sizeof(reason));
+    Serial.printf("XBee: no answer (%s). Found at boot: %s. Sleep requested: "
+                  "%s.\n",
+                  reason[0] != '\0' ? reason : "unexpected reply length",
+                  xbeeControl.present() ? "yes" : "no",
+                  xbeeSleepRequested ? "yes" : "no");
     return;
   }
   Serial.printf("XBee AI %02X: %s\n", ai, XbeeStatus::associationText(ai));
