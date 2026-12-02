@@ -1,0 +1,56 @@
+# Snips case v2 pouch (pouch-cell shells): print-ready files
+
+Every file is already in its print orientation (lowest point on Z = 0, centred on XY). Don't rotate anything.
+Designed for a **0.4 mm nozzle**, about 0.2 mm layers. Source of truth: `../../fusion/SnipsCase_v2_Pouch.f3d` (build library
+`../../../fusion/lib_case.py`). Design notes: [case/v2/README.md](../../../README.md). None of these parts has been
+test-printed yet.
+
+## Which files
+
+- **`3mf/` (use these):** one file per printable part. The part and its colour inlays are separate *parts of one object*,
+  tagged with display colours, so a multi-colour printer (Bambu Studio, Orca, PrusaSlicer) loads each as a single object.
+  Assign a filament to each part. Built by `case/v2/tools/make_3mf.py`.
+- `stl/`: the same geometry, one STL per part and colour (`Body` + `Body_Blue` + `Body_Grey`, `Lid` + `Lid_Blue` +
+  `Lid_Red`). They share coordinates: load them together and choose "load as a single object" when the slicer asks.
+- `step/`: one STEP per part, the part plus its inlay bodies, in print orientation.
+
+Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are then shallow 1 mm recesses.
+
+## Parts
+
+| Part | Colours | Orientation | Supports |
+|---|---|---|---|
+| Body | white + blue + grey | floor on the bed, open top up | none. Hinge knuckles have a 45 deg underside into the back wall; panel insets and inlay pockets are on vertical walls |
+| Lid | grey + blue + red | **dome top on the bed** (the pie panels print first), rim up | none. Same top-down dome as v1 (slicer-confirmed without supports on v1, 12/1); only the 2.3 mm pin holes bridge |
+| Insert | one colour | floor on the bed, pockets up | none. The strap slots are vertical |
+| LidInsert | one colour | ceiling side on the bed, pads up | none. The plate edge is a 45 deg chamfer |
+
+## Hardware
+
+- 4 x 6 x 2 mm N52 disc magnets (two pairs).
+- Hinge pin: 60 mm of 2 mm steel rod (the same pin as v1: a straight piece of 2 mm stainless servo pushrod, a 14-gauge
+  bicycle spoke, 2 mm stainless rod or 5/64" music wire). Cut it and chamfer both ends.
+- Optional 0.5 mm adhesive felt for the pocket walls and the hold-down pads.
+- CA glue or epoxy for the magnets; glue dots or double-sided tape for `LidInsert`.
+
+## Assembly
+
+1. **Magnets.** Stack each lid magnet on its body magnet first so every pair attracts, and mark the faces. Glue them into
+   the pockets (body pockets open upward, lid pockets open downward), pressed fully home: the pockets are 0.2 mm deeper
+   than the magnet, and a magnet glued in low loses pull fast (about 15% per extra 0.2 mm).
+2. **Hinge.** Line up the five knuckles and press the rod through until it is flush at both ends. The body knuckles
+   (2.0 mm) grip it, and the lid knuckles (2.3 mm) turn freely. If it won't go, run a 2 mm drill through the body
+   knuckles by hand; if it's loose, put a drop of CA in one outer body knuckle. Keep glue out of the lid knuckles.
+3. **Insert.** Drop it into the body (0.2 mm per side slip fit, `ins_clr`), strap slots at the ends, open side against the
+   end walls.
+4. **LidInsert.** Press it up into the lid ceiling (its chamfered edge nests in the lid's chamfered top corners, and
+   notches clear the magnet bosses) and fix it with a few glue dots or tape. The notched edge goes to the front (the magnet side).
+5. **Straps.** With a controller in its pocket, drop its strap connector into the slot at that end and fold the cord in
+   after it.
+
+## Fits to tune after a test print
+
+`fit_clr` (pocket, 0.6 mm), `ins_clr` (insert in body, 0.2 mm), `lip_clr` (lid over lip, 0.2 mm), `hold_gap` (pads,
+0.6 mm), `mag_clr` (magnet pockets, 0.15 mm radial), `hinge_press_d` (body knuckles, 2.0 mm), `hinge_hole_d` (lid
+knuckles, 2.3 mm), `strap_slot_w` (strap slots, 11 mm). For a first print, a short test strip of a pocket
+and the hinge is cheaper than the whole case.
