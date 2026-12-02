@@ -30,7 +30,8 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 - 4 x 6 x 3 mm N52 disc magnets (two pairs).
 - Hinge pin: 60 mm of 2 mm steel rod (the same pin as v1: a straight piece of 2 mm stainless servo pushrod, a 14-gauge
   bicycle spoke, 2 mm stainless rod or 5/64" music wire). Cut it and chamfer both ends.
-- Up to 4 spare 14500 cells (protected button-top, up to 53.5 mm long; unprotected 50.5 mm cells sit 3 mm lower).
+- Up to 4 spare 14500 cells, up to 51 mm long with the button (Keeppower 1300 mAh measured 50-51 mm). Longer cells need
+  `cell_len` raised: it sets the bore depth so every cell stands 10 mm proud.
 - Optional 0.5 mm adhesive felt for the pocket walls and the hold-down pads.
 - CA glue or epoxy for the magnets; glue dots or double-sided tape for `LidInsert`.
 
@@ -54,5 +55,6 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 
 `fit_clr` (pocket, 0.6 mm), `ins_clr` (insert in body, 0.2 mm), `lip_clr` (lid over lip, 0.2 mm), `hold_gap` (pads,
 0.6 mm), `mag_clr` (magnet pockets, 0.15 mm radial), `hinge_press_d` (body knuckles, 2.0 mm), `hinge_hole_d` (lid
-knuckles, 2.3 mm), `strap_slot_w` (strap slots, 11 mm), `cell_clr` (cell bores, 0.35 mm radial). For a first print, a short test strip of a pocket
+knuckles, 2.3 mm), `strap_slot_w` (strap slots, 11 mm), `cell_clr` (cell bores, 0.35 mm radial), `cell_gap` (cell pads, 1.1 mm: 0.6 mm left with
+0.5 mm felt on the pad). For a first print, a short test strip of a pocket
 and the hinge is cheaper than the whole case.
