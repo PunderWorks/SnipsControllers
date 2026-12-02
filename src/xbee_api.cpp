@@ -100,41 +100,69 @@ void XbeeApi::describeLastFailure(char *out, size_t capacity) const {
   }
 }
 
-void XbeeApi::sendPacket(const uint8_t *payload, uint16_t payloadLength) {
-  constexpr uint8_t kFrameId = 0x02;  // distinct from sendAtCommand's 0x01
+void XbeeApi::sendPacket(const uint8_t *payload, uint16_t payloadLength,
+                         bool reliable) {
+  // Reliable: the default options (ACKs, retries) and a frame ID, so the
+  // XBee reports how delivery went. Stream: no ACKs or retries and no
+  // status frame, so a frame the radio can't deliver at once is dropped
+  // rather than queued ahead of the newer state behind it.
+  constexpr uint8_t kReliableFrameId = 0x02;  // distinct from AT's 0x01
   uint8_t frame[48];
   const uint16_t length = XbeeFrame::buildTransmitRequestFrame(
-      frame, sizeof(frame), kFrameId, payload, payloadLength);
+      frame, sizeof(frame), reliable ? kReliableFrameId : 0, payload,
+      payloadLength, XbeeFrame::kCoordinatorAddress64,
+      XbeeFrame::kCoordinatorAddress16,
+      reliable ? XbeeFrame::kTxOptionsDefault
+               : XbeeFrame::kTxOptionDisableAck);
   if (length == 0) {
     return;  // payload too large for the frame buffer — drop it
   }
   link_->writeFrame(frame, length);
+  if (reliable) ++stats_.reliableSent;
 }
 
 bool XbeeApi::pollForPacket(uint8_t *outPayload, uint16_t outPayloadCapacity,
                             uint16_t *outPayloadLength) {
-  if (!link_->frameAvailable()) {
-    return false;
-  }
+  // Reads everything already waiting (up to kMaxFramesPerPoll), so frames
+  // never queue up behind a one-per-pass read, and keeps the newest Receive
+  // Packet: each carries the complete state, so an older one is stale.
+  // Transmit Status frames are tallied into stats_.
+  bool got = false;
+  for (int i = 0; i < kMaxFramesPerPoll && link_->frameAvailable(); ++i) {
+    uint8_t frame[64];
+    const int32_t length = link_->readFrame(frame, sizeof(frame));
+    if (length <= 0) break;  // nothing complete yet, or a bad frame drained
 
-  uint8_t frame[64];
-  const int32_t length = link_->readFrame(frame, sizeof(frame));
-  if (length <= 0) {
-    return false;  // nothing complete yet, or a bad frame was drained
-  }
+    XbeeFrame::TransmitStatus status;
+    if (XbeeFrame::parseTransmitStatus(frame, static_cast<uint16_t>(length),
+                                       &status)) {
+      stats_.retries += status.retryCount;
+      if (status.deliveryStatus != 0) {
+        ++stats_.failed;
+        stats_.lastFailureStatus = status.deliveryStatus;
+      }
+      continue;
+    }
 
-  XbeeFrame::ReceivePacket packet;
-  if (!XbeeFrame::parseReceivePacket(frame, static_cast<uint16_t>(length),
-                                     &packet)) {
-    return false;  // some other frame type — not what we're looking for
+    XbeeFrame::ReceivePacket packet;
+    if (!XbeeFrame::parseReceivePacket(frame, static_cast<uint16_t>(length),
+                                       &packet)) {
+      continue;  // some other frame type — not what we're looking for
+    }
+    const uint16_t copyLength = packet.payloadLength < outPayloadCapacity
+                                    ? packet.payloadLength
+                                    : outPayloadCapacity;
+    for (uint16_t j = 0; j < copyLength; j++) {
+      outPayload[j] = packet.payload[j];
+    }
+    *outPayloadLength = copyLength;
+    got = true;
   }
+  return got;
+}
 
-  const uint16_t copyLength = packet.payloadLength < outPayloadCapacity
-                                  ? packet.payloadLength
-                                  : outPayloadCapacity;
-  for (uint16_t i = 0; i < copyLength; i++) {
-    outPayload[i] = packet.payload[i];
-  }
-  *outPayloadLength = copyLength;
-  return true;
+XbeeApi::UplinkStats XbeeApi::takeUplinkStats() {
+  const UplinkStats taken = stats_;
+  stats_ = UplinkStats();
+  return taken;
 }
