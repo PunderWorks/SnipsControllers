@@ -777,6 +777,31 @@ def build_hinge(root, des):
 # ---------------------------------------------------------------- full rebuild (run each step as its own script call)
 STEPS = ['import', 'place', 'body_insert', 'lid', 'magnets', 'hinge',
          'body_front', 'body_sides', 'body_pockets', 'lid_front', 'lid_sides', 'lid_pockets', 'lid_insert']
+# The R2-D2 panels and colour inlays. Leaving them out gives the blank case: plain single-colour Body and Lid
+# for people who want to add their own design. Insert and LidInsert are the same in both.
+PANEL_STEPS = ['body_front', 'body_sides', 'body_pockets', 'lid_front', 'lid_sides', 'lid_pockets']
+BLANK_STEPS = [s for s in STEPS if s not in PANEL_STEPS]
+
+
+def strip_panels(des):
+    """Turn a decorated master into the blank case: delete every timeline item from the first panel plane
+    ('Face Body front ...') on, and rebuild LidInsert if it came after the panels (in the masters it comes before).
+    Finish with build_hinge_joint and apply_colours(des, blank=True) in their own call: the hinge joint and rigid group follow the panels, so they go too.
+    Don't save the master afterwards: export the blank with export_f3d, or save it as a new document."""
+    tl = des.timeline
+    first = None
+    for i in range(tl.count):
+        it = tl.item(i)
+        if not it.isGroup and it.name.startswith('Face Body front'):
+            first = i
+            break
+    if first is None:
+        raise RuntimeError('no panel features found: already blank?')
+    tl.item(first).rollTo(True)
+    tl.deleteAllAfterMarker()
+    tl.moveToEnd()
+    if not any(o.component.name == 'LidInsert' for o in des.rootComponent.occurrences):
+        build_step(des, 'lid_insert')
 
 
 def build_step(des, step, variant=None):
@@ -825,6 +850,7 @@ def build_step(des, step, variant=None):
 COLOURS = {'Case White': (235, 235, 232), 'Dome Grey': (150, 152, 158), 'R2 Blue': (30, 70, 160),
            'PSI Red': (200, 30, 30), 'Insert Dark': (60, 60, 66)}
 PART_COLOUR = {'Body': 'Case White', 'Lid': 'Dome Grey', 'Insert': 'Insert Dark', 'LidInsert': 'Insert Dark'}
+BLANK_PART_COLOUR = dict(PART_COLOUR, Lid='Case White')   # the blank case is one white shell, lid and body alike
 
 
 def appearance(des, name):
@@ -838,9 +864,9 @@ def appearance(des, name):
     return a
 
 
-def apply_colours(des):
+def apply_colours(des, blank=False):
     for o in des.rootComponent.occurrences:
-        n = PART_COLOUR.get(o.component.name)
+        n = (BLANK_PART_COLOUR if blank else PART_COLOUR).get(o.component.name)
         if n:
             o.appearance = appearance(des, n)
 

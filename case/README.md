@@ -13,6 +13,9 @@ lid closes with magnets and turns on a knuckle hinge with a 2 mm steel pin.
 |---|---|
 | ![](v2/photos/snips_case_v2_std_01_closed.png) | ![](v2/photos/snips_case_v2_pouch_01_closed.png) |
 
+Both v2 variants also come [blank](v2/README.md#blank-variants): plain white, with no panels or colour inlays, to
+print in one colour or to decorate your own way.
+
 Each version folder is laid out like `shell/`: `fusion/` (the `.f3d` master and the build library), `export/` (raw and
 print-ready STL/STEP, multi-colour 3MF, export log) and `photos/`. In v2 each variant has its own `fusion/` and
-`export/` under `v2/std/` and `v2/pouch/`, built by the shared `v2/fusion/lib_case.py`.
+`export/` under `v2/std/` and `v2/pouch/` (and `v2/std_blank/`, `v2/pouch_blank/`), built by the shared `v2/fusion/lib_case.py`.

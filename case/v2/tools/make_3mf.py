@@ -3,8 +3,9 @@
 Each 3MF holds one object whose parts are the part body and its colour inlays (same coordinates, already in
 print orientation), each tagged with a display colour. Bambu Studio / Orca / PrusaSlicer load it as one object
 with several parts: assign a filament to each part.
-Run from anywhere: python3 make_3mf.py [std] [pouch]   (no argument: both)
-Reads <variant>/export/print/stl, writes <variant>/export/print/3mf."""
+Run from anywhere: python3 make_3mf.py [std] [pouch] [std_blank] [pouch_blank]   (no argument: all four)
+Reads <variant>/export/print/stl, writes <variant>/export/print/3mf. The blank variants have no colour inlays,
+so their Body and Lid are single-part objects."""
 import os, struct, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +21,16 @@ GROUPS = {
     'Insert': [('Insert', 'Insert Dark')],
     'LidInsert': [('LidInsert', 'Insert Dark')],
 }
+VARIANTS = ['std', 'pouch', 'std_blank', 'pouch_blank']
+
+
+def groups_for(variant):
+    """The blank variants keep only each part's own body, and the lid is white like the body."""
+    if variant.endswith('_blank'):
+        g = {name: members[:1] for name, members in GROUPS.items()}
+        g['Lid'] = [('Lid', 'Case White')]
+        return g
+    return GROUPS
 
 
 def read_stl(path):
@@ -77,10 +88,10 @@ def build(name, members):
 
 
 if __name__ == '__main__':
-    for variant in (sys.argv[1:] or ['std', 'pouch']):
+    for variant in (sys.argv[1:] or VARIANTS):
         SRC = os.path.join(V2, variant, 'export', 'print', 'stl')
         OUT = os.path.join(V2, variant, 'export', 'print', '3mf')
         os.makedirs(OUT, exist_ok=True)
         print('--', variant)
-        for name, members in GROUPS.items():
+        for name, members in groups_for(variant).items():
             build(name, members)
