@@ -16,12 +16,31 @@ shells, with four spare 14500 cells stored across the front, and **pouch** for p
 | Fusion master | `std/fusion/SnipsCase_v2_Std.f3d` (cloud "Snips Case standard") | `pouch/fusion/SnipsCase_v2_Pouch.f3d` (cloud "Snips Case Pouch") |
 | Print files | [std/export/print](std/export/print/README.md) | [pouch/export/print](pouch/export/print/README.md) |
 
+## Blank variants
+
+Both variants also come **blank**: the same case with no R2-D2 panels or colour inlays, Body and Lid both plain white.
+They are for printing in one colour, or as a base for your own design (a Chopper case, say). Insert and LidInsert
+are identical to the decorated ones.
+
+| | std_blank | pouch_blank |
+|---|---|---|
+| Closed | ![](photos/snips_case_v2_std_blank_01_closed.png) | ![](photos/snips_case_v2_pouch_blank_01_closed.png) |
+| Fusion file | `std_blank/fusion/SnipsCase_v2_Std_Blank.f3d` | `pouch_blank/fusion/SnipsCase_v2_Pouch_Blank.f3d` |
+| Print files | [std_blank/export/print](std_blank/export/print/README.md) | [pouch_blank/export/print](pouch_blank/export/print/README.md) |
+
+The blank `.f3d` files are made from the masters, not kept as cloud documents: open a master, run
+`strip_panels(des)` (it deletes the timeline from the first panel plane, `Face Body front blue`, on), then
+`build_hinge_joint(root, des)` and `apply_colours(des, blank=True)`. Export with `export_f3d` and `export_all` into
+`<variant>_blank/` as below, then close the master **without saving**. `BLANK_STEPS` is the build without the panel
+steps, for building a blank case from scratch.
+
 ```
 case/v2/
   fusion/lib_case.py          the build library for both variants: every feature, parameter, check and export
   tools/make_3mf.py           print STLs -> one multi-colour 3MF per part, for each variant
   std/fusion, pouch/fusion    the Fusion masters
   std/export, pouch/export    raw exports (step/, stl/), print-ready files (print/), _export_log.txt
+  std_blank/, pouch_blank/    the blank variants, laid out the same way (fusion/, export/)
   photos/
 ```
 
@@ -89,5 +108,5 @@ To change the panels, edit `R2_LAYOUT` and the helpers around it. Then roll the 
 Exports: `export_all(des, <variant>/export, <scratch dir>, label)`, ending that script with an exception so Fusion
 rolls back the scratch components it adds for the print STEPs. Check the document afterwards: once, in the pouch
 document, the rollback didn't happen, and the scratch components `Body (1)` etc. had to be deleted by hand. Then
-`export_f3d(des, <variant>/fusion/SnipsCase_v2_<Variant>.f3d)` and `python3 tools/make_3mf.py`. Log each export in
+`export_f3d(des, <variant>/fusion/SnipsCase_v2_<Variant>.f3d)` and `python3 tools/make_3mf.py` (all four variants; name them to rebuild only some, e.g. `std_blank`). Log each export in
 `<variant>/export/_export_log.txt`.

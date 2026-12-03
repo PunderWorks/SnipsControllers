@@ -1,0 +1,13 @@
+2026-12-02: exported from Fusion document "Snips Case standard v5" with the panels stripped (strip_panels, unsaved)
+Body           raw + print STL, 1 bodies, 5128 triangles
+Body           STEP raw + print; print size 143.8 x 75.7 x 76.2 mm; floor on the bed, open top up (as modelled)
+Lid            raw + print STL, 1 bodies, 2308 triangles
+Lid            STEP raw + print; print size 143.8 x 75.7 x 33.5 mm; dome top on the bed, rim up
+Insert         raw + print STL, 1 bodies, 3780 triangles
+Insert         STEP raw + print; print size 135.4 x 60.9 x 70.2 mm; floor on the bed, pockets up (as modelled)
+LidInsert      raw + print STL, 1 bodies, 2356 triangles
+LidInsert      STEP raw + print; print size 131.2 x 56.7 x 16.4 mm; ceiling side on the bed, pads up
+Fusion archive: ../fusion/SnipsCase_v2_Std_Blank.f3d (export_f3d), taken before export_all. The master was not saved.
+3MF: print/3mf/*.3mf built from print/stl by case/v2/tools/make_3mf.py std_blank (all part meshes closed). Body and Lid both Case White.
+Insert, LidInsert: byte-identical to ../../std/export (raw and print STL).
+Checks: no interference (Body, Lid against Insert, LidInsert, controllers, cells); lid swing first contact 105.5 deg (the stop), LidInsert clear; overhangs only the hinge pin holes.
