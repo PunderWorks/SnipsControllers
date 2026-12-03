@@ -53,8 +53,12 @@ them) for a 3 x 1 mm strap loop. Slots are narrow and tall with rounded ends, so
   legs 6.5 mm straight plus a 1.5 mm 90 degree hook on each end, about 180 degrees between the legs at rest, on the
   printed D-post. The pull winds the coil tighter; expect roughly 0.5 N at a 30 mm lever at rest (an estimate; tune on
   the bench). More detail: `claude/trigger-torsion-spring.md` in the Snips project.
-- PCB / shell screws: four **M2 x 12 mm** self-tapping screws (pan or button head, head under 4.4 mm), up from the belly
-  through the PCB holes into the top-shell posts. Use a driver with at least 13 mm of reach.
+- PCB / shell screws: four **M2 x 10 mm** coarse-thread self-tapping screws for plastic (Torx button head, 4 mm head;
+  any head under 4.4 mm fits), up from the belly through the PCB holes into the top-shell posts, 4 mm of thread in each
+  post (`screw_len`, `post_engage`). Fine-pitch M2 self-tappers held poorly. The head wells are 15.2 mm deep on
+  BottomShell and 11.8 mm on BottomShell_Pouch, so use a driver with that much reach. Slice the TopShell with 4-5
+  perimeters so the threads cut solid plastic, not infill. For a different screw length change `screw_len`: the head
+  seat follows it. An 8 mm screw does not fit this way: its seat would break into the XBee carrier relief.
 - `../reference/` holds non-printing parts (XBee carrier, thumbstick knob, spring, OLED, 14500 cell, contact clip, contacts block) in the same coordinates for checking fit.
 
 ## Regenerating

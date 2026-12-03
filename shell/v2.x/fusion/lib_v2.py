@@ -433,7 +433,7 @@ SCREW_PARAMS = [
     ('mh3_x', '-12 mm', 'PCB mounting hole 3 x (rear left)'), ('mh3_y', '-34.5 mm', 'PCB mounting hole 3 y'),
     ('mh4_x', '12 mm', 'PCB mounting hole 4 x (rear right)'), ('mh4_y', '-39 mm', 'PCB mounting hole 4 y'),
     ('pcb_bot_z', '2.2 mm', 'PCB underside height'), ('pcb_top_z', '3.71 mm', 'PCB top face height'),
-    ('screw_len', '12 mm', 'M2 self-tapping screw length'), ('post_engage', '4 mm', 'Screw thread engagement in the top post'),
+    ('screw_len', '10 mm', 'Screw length: M2 x 10 thread-forming (coarse) screw for plastic, button head <= 4.4 mm'), ('post_engage', '4 mm', 'Screw thread engagement in the top post'),
     ('screw_head_seat_z', 'pcb_top_z + post_engage - screw_len', 'Height of the screw head seat (bottom of the head well)'),
     ('post_r', '3.6 mm', 'Post / column radius (merges with the side walls)'),
     ('post_top_z', '8.5 mm', 'Top of the PCB posts (was 10.5). The OLED slides in over the posts at PCB-bottom z 8.5..10.0 (glass must stay under the front pads / face tubes), so shorter posts widen that window'),
