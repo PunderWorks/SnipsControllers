@@ -4,6 +4,18 @@ This guide covers the parts to buy and the assembly steps once you have the asse
 (`PCB/v2.x/snips`). Controllers come in pairs, one for each hand, so the parts list gives quantities per controller
 and for a pair. It assumes the standard shell, which takes a swappable 14500 cell. The pouch-cell variant is at the end.
 
+## Tools needed
+
+* M2 Torx screwdriver
+* Spudger
+* Painter's Tape
+* CA Glue
+* Needlenose pliers
+* Soldering iron + Solder
+* Solder wick or a desoldering pump
+* Tweezers
+* Crimpers for DuPont and JST PH connectors
+
 ## Parts to buy
 
 | Item | Part | Per controller | Order for a pair | Notes |
@@ -20,14 +32,9 @@ and for a pair. It assumes the standard shell, which takes a swappable 14500 cel
 | OLED | [0.96" 128x64 I2C OLED, 4-pin](https://www.aliexpress.us/item/3256805954920554.html) | 1 | 2 | 24.85 x 27 mm board, snaps into the top shell. [Waveshare 0.96" OLED (C)](https://www.waveshare.com/0.96inch-oled-module-c.htm?sku=24102) should also work but is 26 x 26 mm and may not snap in |
 | OLED header | 4-pin right-angle male pin header, 2.54 mm pitch | 1 | 2 | Replaces the straight header the OLED ships with. Usually sold as a breakable 1 x 40 strip |
 | OLED cable | Qwiic (JST SH 4-pin) cable, with Dupont female crimp terminals and housing for the OLED end | 1 | 2 | Board `U_OLED1` to the OLED's pin header. Cut short and crimped to length (step 1.4) |
-| XBee | Digi XBee 3 PRO Micro, Zigbee 3.0, U.FL (XB3-24Z8UM) | 1 | 2 | Needed to talk to Amidala droids |
-| XBee carrier | Castellated carrier PCB, `PCB/v2.x/xbee-carrier` | 1 | 2 | Order with castellated holes and ENIG; the XBee is reflowed onto it |
+| XBee carrier | Castellated carrier PCB, `PCB/v2.x/xbee-carrier` | 1 | 2 | Order with castellated holes and ENIG |
 | Cell | [Keeppower 1300 mAh 14500, protected, button top](https://illumn.com/14500-keeppower-p1413tc-1300mah-3-6v-protected-button-top-usb-c-charge-port.html) | 2 | 4 | One in use and one spare. The v2 carrying case holds four spares. Use 3.7 V Li-ion, not 3.2 V LiFePO4 |
 | Wrist strap | Strap with a thin flat loop, about 3 x 1 mm | 1 | 2 | Threads through the two slots in the bottom shell |
-
-You will also need the printed parts, hot glue or CA glue, painter's tape, a soldering iron, solder wick or a
-desoldering pump, flush cutters, tweezers, crimpers for Dupont and JST PH terminals, a multimeter, and a Torx driver
-that reaches 15.2 mm deep.
 
 ## Printed parts
 
@@ -38,7 +45,9 @@ Print one set per controller from `export/print/stl`. Orientation and support no
 - `Trigger`, `TriggerPost`, `Bumper`, `PowerButton`
 - `FaceButton1` to `FaceButton6`, `SideButtonL1`, `SideButtonL2`, `SideButtonR1`, `SideButtonR2`
 
-Print the `TopShell` with 4 or 5 perimeters so the screws cut into solid plastic, not infill.
+Print the `TopShell` with 4 or 5 perimeters so the screws cut into solid plastic, not infill. PETG is ideal. The model is designed for a 0.4mm nozzle. Print with 0.12 high detail layer heights. Most of the components do not need supports, but the top and bottom shell, bumper, and power button will need supports.
+
+Pro Tip: If you can print with support filament as the support interface, you'll get a much cleaner result.
 
 ## Assembly
 

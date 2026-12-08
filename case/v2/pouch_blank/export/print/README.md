@@ -30,8 +30,8 @@ Every part is one colour, so any printer will do.
 ## Hardware
 
 - 4 x 6 x 2 mm N52 disc magnets (two pairs).
-- Hinge pin: 60 mm of 2 mm steel rod (the same pin as v1: a straight piece of 2 mm stainless servo pushrod, a 14-gauge
-  bicycle spoke, 2 mm stainless rod or 5/64" music wire). Cut it and chamfer both ends.
+- Hinge pin: an M2 x 60 mm stainless steel round rod (smooth, not threaded). A 2 mm stainless servo pushrod, a
+  14-gauge bicycle spoke or 5/64" music wire cut to 60 mm also works. Chamfer the ends if they're sharp.
 - Optional 0.5 mm adhesive felt for the pocket walls and the hold-down pads.
 - CA glue or epoxy for the magnets; glue dots or double-sided tape for `LidInsert`.
 

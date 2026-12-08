@@ -21,15 +21,15 @@ Single-colour printer: print only `Body`, `Lid` and so on; the inlay pockets are
 | Part | Colours | Orientation | Supports |
 |---|---|---|---|
 | Body | white + blue + grey | floor on the bed, open top up | none. Hinge knuckles have a 45 deg underside into the back wall; panel insets and inlay pockets are on vertical walls |
-| Lid | grey + blue + red | **dome top on the bed** (the pie panels print first), rim up | none. Same top-down dome as v1 (slicer-confirmed without supports on v1, 12/1); only the 2.3 mm pin holes bridge |
+| Lid | grey + blue + red | **dome top on the bed** (the pie panels print first), rim up | none. Slices without supports top-down; only the 2.3 mm pin holes bridge |
 | Insert | one colour | floor on the bed, pockets up | none. The strap slots are vertical |
 | LidInsert | one colour | ceiling side on the bed, pads up | none. The plate edge is a 45 deg chamfer |
 
 ## Hardware
 
 - 4 x 6 x 2 mm N52 disc magnets (two pairs).
-- Hinge pin: 60 mm of 2 mm steel rod (the same pin as v1: a straight piece of 2 mm stainless servo pushrod, a 14-gauge
-  bicycle spoke, 2 mm stainless rod or 5/64" music wire). Cut it and chamfer both ends.
+- Hinge pin: an M2 x 60 mm stainless steel round rod (smooth, not threaded). A 2 mm stainless servo pushrod, a
+  14-gauge bicycle spoke or 5/64" music wire cut to 60 mm also works. Chamfer the ends if they're sharp.
 - Optional 0.5 mm adhesive felt for the pocket walls and the hold-down pads.
 - CA glue or epoxy for the magnets; glue dots or double-sided tape for `LidInsert`.
 
