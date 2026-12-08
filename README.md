@@ -19,7 +19,8 @@
 
 **V2 prototypes are built and working.** The V2 board has passed bring-up, and two controllers are assembled in the
 [v2.x shell](shell). See [PCB/v2.x/snips/README.md](PCB/v2.x/snips/README.md) for the hardware writeup and
-[case/](case) for the carrying case. Once the controllers have been validated, we'll start ordering larger runs and make
+[case/](case) for the carrying case. To build a pair, see the
+[parts list and assembly guide](shell/v2.x/ASSEMBLY.md). Once the controllers have been validated, we'll start ordering larger runs and make
 them available for people to buy.
 
 ## What they are

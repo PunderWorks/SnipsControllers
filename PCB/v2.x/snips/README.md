@@ -44,7 +44,7 @@ See [`GPIO_table.md`](GPIO_table.md) for every module pin.
 |---|---|---|---|
 | MCU and radio | Espressif ESP32-S3-MINI-1U-N8 | Wi-Fi, Bluetooth LE and ESP-NOW, 8 MB flash, 15.4 x 15.4 x 2.4 mm, external antenna | — |
 | XBee (optional) | Digi XB3-24Z8UM on a castellated carrier | Zigbee 3.0, +19 dBm, U.FL. Hand-soldered to the underside | — |
-| Display | SSD1306 1.3" OLED | 128x64, monochrome, I2C | — |
+| Display | 0.96" OLED module | 128x64, monochrome, I2C, on a Qwiic cable from `U_OLED1` | — |
 | Hall trigger | DRV5055A2QDBZR (SOT-23) | Ratiometric linear hall effect, 3.3V. On the bottom of the board under the trigger magnet; senses the field perpendicular to the board. Trigger calibration accepts either magnet polarity | — |
 | Thumbstick | GuliKit hall effect module | Native 3.3V, analog X/Y + click | — |
 | Macro and boot buttons | Alps SKRPABE010 | 4.2 x 3.2 x 2.5 mm SMD tact switch, 1.57 N, 0.2 mm travel, 100,000 cycles. Footprint checked against the Alps land drawing | — |
