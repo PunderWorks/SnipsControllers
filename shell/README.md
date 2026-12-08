@@ -2,6 +2,8 @@
 
 One folder per shell version (currently `v2.x`, for the V2 board). Start the next one by copying the folder.
 
+To build a controller, see [`v2.x/ASSEMBLY.md`](v2.x/ASSEMBLY.md) for the parts to buy and the assembly steps.
+
 ```
 shell/<version>/
   fusion/SnipsShell_v2.f3d         the Fusion master (plus lib_v2.py, the rebuild library)
