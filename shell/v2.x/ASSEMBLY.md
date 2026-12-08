@@ -32,7 +32,7 @@ and for a pair. It assumes the standard shell, which takes a swappable 14500 cel
 | OLED | [0.96" 128x64 I2C OLED, 4-pin](https://www.aliexpress.us/item/3256805954920554.html) | 1 | 2 | 24.85 x 27 mm board, snaps into the top shell. [Waveshare 0.96" OLED (C)](https://www.waveshare.com/0.96inch-oled-module-c.htm?sku=24102) should also work but is 26 x 26 mm and may not snap in |
 | OLED header | 4-pin right-angle male pin header, 2.54 mm pitch | 1 | 2 | Replaces the straight header the OLED ships with. Usually sold as a breakable 1 x 40 strip |
 | OLED cable | Qwiic (JST SH 4-pin) cable, with Dupont female crimp terminals and housing for the OLED end | 1 | 2 | Board `U_OLED1` to the OLED's pin header. Cut short and crimped to length (step 1.4) |
-| XBee carrier | Castellated carrier PCB, `PCB/v2.x/xbee-carrier` | 1 | 2 | Order with castellated holes and ENIG |
+| XBee carrier | XBee carrier board, `PCB/v2.x/xbee-carrier` | 1 | 2 | Comes assembled, with the XBee 3 PRO Micro already on it. Needed to talk to Amidala droids |
 | Cell | [Keeppower 1300 mAh 14500, protected, button top](https://illumn.com/14500-keeppower-p1413tc-1300mah-3-6v-protected-button-top-usb-c-charge-port.html) | 2 | 4 | One in use and one spare. The v2 carrying case holds four spares. Use 3.7 V Li-ion, not 3.2 V LiFePO4 |
 | Wrist strap | Strap with a thin flat loop, about 3 x 1 mm | 1 | 2 | Threads through the two slots in the bottom shell |
 
