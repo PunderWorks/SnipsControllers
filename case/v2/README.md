@@ -1,8 +1,7 @@
 # Snips carrying case v2
 
-v2 fixes what printing v1 showed: the wrist straps had nowhere to go, and the 5 x 2 mm magnets let the lid open too
-easily. Each end of the case now has a slot for the strap, and the magnets are bigger. Because the standard
-shells need more room than the pouch shells, v2 is two cases built from one library: **std** for standard (14500)
+Each end of the case has a slot for the controller's wrist strap, and the lid closes on two pairs of N52 magnets.
+Because the standard shells need more room than the pouch shells, v2 is two cases built from one library: **std** for standard (14500)
 shells, with four spare 14500 cells stored across the front, and **pouch** for pouch-cell shells, without the cells.
 
 | | std (14500 shells) | pouch |
@@ -49,11 +48,11 @@ case/v2/
 | Part | What it is |
 |---|---|
 | `Body` | Outer case (white), floor, 4 mm walls, lid-locating lip, magnet boss(es), three hinge knuckles. Blue and grey colour inlays on the front; every other panel is a 0.8 mm white inset |
-| `Lid` | Grey dome lid with the blue panel row, red PSI and blue pie panels; prints top-down without supports, as in v1 |
+| `Lid` | Grey dome lid with the blue panel row, red PSI and blue pie panels; prints top-down without supports |
 | `Insert` | Drop-in insert: two controller pockets, a strap slot at each end and, in std, the four cell bores |
 | `LidInsert` | Plate in the lid ceiling with a hold-down pad over each controller and, in std, over each spare cell |
 
-## What changed from v1
+## Design notes
 
 - **Strap slots.** Each strap anchors on the belly side of its controller's rear. Hanging from its thin loop, the strap
   connector drops just inside an 11 x 32 mm slot (`strap_slot_w`, `strap_slot_len`) at that end of the insert, and the
@@ -67,12 +66,12 @@ case/v2/
 - **Cell hold-down (std).** `LidInsert` has a 12 mm pad over each cell, `cell_gap` (1.1 mm) above its top, so the cells
   can't fall out of their bores when the case is upside down.
 - **Magnets.** Two pairs, 6 mm discs, N52: 6 x 3 mm in std and 6 x 2 mm in pouch (`mag_d`, `mag_t`). Estimated pull at a
-  0.6 mm face gap, using the same surface-charge model as v1: std about 16.6 N for both pairs (about 14.6 N at the lid's
-  front edge); pouch about 11.8 N (about 9.7 N at the edge). For comparison, v1 was 8.8 N (7.4 N at the edge). With the
+  0.6 mm face gap, using a surface-charge model: std about 16.6 N for both pairs (about 14.6 N at the lid's
+  front edge); pouch about 11.8 N (about 9.7 N at the edge). With the
   contents weighed (87.5 g per controller with its cell, 20 g per spare cell), holding a full case upside down takes
-  only about 2 N at the magnets. That gives about 9x margin for std and about 8x for pouch, against about 6x for v1.
+  only about 2 N at the magnets. That gives about 9x margin for std and about 8x for pouch.
   Each extra 0.2 mm of gap (magnets glued in low) costs about 15%. In std the magnets sit in the gaps between cells
-  1-2 and 3-4 (X = +/- `cell_pitch`), against the front wall; in pouch they share the centre boss, as in v1.
+  1-2 and 3-4 (X = +/- `cell_pitch`), against the front wall; in pouch they share a centre boss.
 - **Front panels.** Rearranged from reference photos of R2-D2's front:
   - Left of the centre vents: a tall panel (mirroring the right-hand one), the blue coin slots, a narrow panel, and
     the charge bay door above them.
@@ -81,16 +80,16 @@ case/v2/
   - Bottom row, left to right: vents (grey frame, blue slats), coin return (grey), power coupling (blue and grey,
     centred under the vents), three white panels, octagon port (blue and grey).
   - The body is now white, blue and grey.
-- **One insert per case.** The swappable std/pouch insert of v1 is gone: each variant's body is sized for its shells.
-- **Unchanged.** Height, the lid's strap headroom, the 60 mm hinge with 2 mm steel pin, the 105 deg lid stop, the
-  top-down dome and every v1 fit clearance.
+- **One insert per case.** Each variant's body is sized for its shells, so there is no swappable insert.
+- **Hinge.** Five knuckles over 60 mm on an M2 x 60 mm stainless round rod. The body knuckles (2.0 mm) grip the rod and
+  the lid knuckles (2.3 mm) turn on it. The lid stops at 105 deg.
 
 ## Checks (both variants, 12/2)
 
 - No interference between `Body`, `Insert`, `Lid`, `LidInsert`, both controllers and (std) the four cells.
 - Lid swing (`swing_check()`, 2.5 deg steps then 0.5 deg from 95 deg): the lid first touches the body at 105.5 deg,
   its own stop on the body knuckles. `LidInsert` and its pads clear everything through 108 deg.
-- Overhangs (`overhangs()`) in print orientation: only the pin holes and the 1 mm inlay and panel ledges, as in v1.
+- Overhangs (`overhangs()`) in print orientation: only the pin holes and the 1 mm inlay and panel ledges.
 - Every print mesh is closed.
 
 ## Rebuilding and exporting

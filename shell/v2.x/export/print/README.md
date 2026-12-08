@@ -11,8 +11,8 @@ use slicer supports where noted. Source of truth: `../../fusion/SnipsShell_v2.f3
 | BottomShell | belly down, open side up (as modelled) | **yes, under the trigger scoop** (the outer edge arcs are limited to 45 deg overhang, so no brim is needed for them): the scoop slopes 33/35/21 deg above horizontal (57/55/69 deg overhang), so supports are needed there. A brim is still good for adhesion. Everything else (rib pillar, spring groove, post sockets) prints without supports |
 | BottomShell_Pouch | belly down, open side up (as modelled) | same as BottomShell: slicer supports under the trigger scoop (expected, not yet test-printed). 30.3 mm tall instead of 33.7 mm. Uses `TriggerPost`; no BatteryPanel |
 | BatteryPanel | outer face on the bed | none (short hook tabs; add a little support if your slicer complains) |
-| Bumper | front face on the bed | none expected |
-| PowerButton | pusher end on the bed, stem up (flange overhangs 0.6 mm per side) | none |
+| Bumper | front face on the bed | **yes**, slicer supports (needed on test prints) |
+| PowerButton | pusher end on the bed, stem up (flange overhangs 0.6 mm per side) | **yes**, slicer supports (needed on test prints) |
 | FaceButton1-6 | flange on the bed, stem and cap up | none |
 | SideButtonL1/L2, R1/R2 | flat base on the bed, D stem up | none |
 | Trigger | big flat blade face on the bed, spring ear up | none expected |
