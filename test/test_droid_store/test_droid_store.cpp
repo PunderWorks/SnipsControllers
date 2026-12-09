@@ -215,10 +215,40 @@ void test_set_link_keeps_the_other_links_settings() {
   TEST_ASSERT_FALSE(store.setEspNow(1, "AABBCCDDEEFF", 6));
 }
 
+void test_set_bluetooth_keeps_the_other_links_settings() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_TRUE(store.setEspNow(0, "AABBCCDDEEFF", 6));
+  TEST_ASSERT_TRUE(store.setBluetooth(0, "C0FFEE000001", 1));
+  const DroidEntry &droid = store.at(0);
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == droid.linkType);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE000001", droid.bleAddress);
+  TEST_ASSERT_EQUAL_UINT8(1, droid.bleAddressType);
+  // The ESP-NOW MAC and the PAN ID stay for switching back.
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", droid.address);
+  TEST_ASSERT_EQUAL_STRING("4133", droid.panId);
+  TEST_ASSERT_FALSE(store.setBluetooth(1, "C0FFEE000001", 1));
+}
+
+void test_add_entry_copies_bluetooth_fields() {
+  DroidEntry entry;
+  std::strcpy(entry.name, "D-O");
+  entry.linkType = DroidLinkType::kBluetooth;
+  std::strcpy(entry.bleAddress, "C0FFEE000001");
+  entry.bleAddressType = 1;
+  DroidStore store;
+  TEST_ASSERT_TRUE(store.add(entry));
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == store.at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE000001", store.at(0).bleAddress);
+  TEST_ASSERT_EQUAL_UINT8(1, store.at(0).bleAddressType);
+}
+
 void test_link_type_names() {
   TEST_ASSERT_EQUAL_STRING("XBee", droidLinkTypeName(DroidLinkType::kXbee));
   TEST_ASSERT_EQUAL_STRING("ESP-NOW",
                            droidLinkTypeName(DroidLinkType::kEspNow));
+  TEST_ASSERT_EQUAL_STRING("Bluetooth",
+                           droidLinkTypeName(DroidLinkType::kBluetooth));
   TEST_ASSERT_EQUAL_STRING("?", droidLinkTypeName(DroidLinkType::kCount));
 }
 
@@ -247,6 +277,8 @@ int main(int argc, char **argv) {
   RUN_TEST(test_add_entry_fails_past_capacity);
   RUN_TEST(test_add_defaults_to_xbee);
   RUN_TEST(test_set_link_keeps_the_other_links_settings);
+  RUN_TEST(test_set_bluetooth_keeps_the_other_links_settings);
+  RUN_TEST(test_add_entry_copies_bluetooth_fields);
   RUN_TEST(test_link_type_names);
   return UNITY_END();
 }

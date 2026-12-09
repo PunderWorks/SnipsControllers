@@ -30,6 +30,8 @@ DroidStore DroidPersistence::load() {
   char typeKey[8];
   char addressKey[8];
   char channelKey[8];
+  char bleAddressKey[12];
+  char bleTypeKey[12];
 
   for (int i = 0; i < count && i < static_cast<int>(DroidStore::kMaxDroids);
        ++i) {
@@ -40,6 +42,8 @@ DroidStore DroidPersistence::load() {
     std::snprintf(typeKey, sizeof(typeKey), "type%d", i);
     std::snprintf(addressKey, sizeof(addressKey), "addr%d", i);
     std::snprintf(channelKey, sizeof(channelKey), "chan%d", i);
+    std::snprintf(bleAddressKey, sizeof(bleAddressKey), "bleaddr%d", i);
+    std::snprintf(bleTypeKey, sizeof(bleTypeKey), "bletype%d", i);
     DroidEntry entry;
     prefs.getString(nameKey, entry.name, sizeof(entry.name));
     prefs.getString(panKey, entry.panId, sizeof(entry.panId));
@@ -57,6 +61,11 @@ DroidStore DroidPersistence::load() {
       prefs.getString(addressKey, entry.address, sizeof(entry.address));
     }
     entry.channel = prefs.getUChar(channelKey, 0);
+    if (prefs.isKey(bleAddressKey)) {
+      prefs.getString(bleAddressKey, entry.bleAddress,
+                      sizeof(entry.bleAddress));
+    }
+    entry.bleAddressType = prefs.getUChar(bleTypeKey, 0);
     store.add(entry);
   }
 
@@ -80,6 +89,8 @@ void DroidPersistence::save(const DroidStore &store) {
   char typeKey[8];
   char addressKey[8];
   char channelKey[8];
+  char bleAddressKey[12];
+  char bleTypeKey[12];
   for (size_t i = 0; i < store.count(); ++i) {
     std::snprintf(nameKey, sizeof(nameKey), "name%zu", i);
     std::snprintf(panKey, sizeof(panKey), "pan%zu", i);
@@ -88,6 +99,8 @@ void DroidPersistence::save(const DroidStore &store) {
     std::snprintf(typeKey, sizeof(typeKey), "type%zu", i);
     std::snprintf(addressKey, sizeof(addressKey), "addr%zu", i);
     std::snprintf(channelKey, sizeof(channelKey), "chan%zu", i);
+    std::snprintf(bleAddressKey, sizeof(bleAddressKey), "bleaddr%zu", i);
+    std::snprintf(bleTypeKey, sizeof(bleTypeKey), "bletype%zu", i);
     const DroidEntry &entry = store.at(i);
     prefs.putString(nameKey, entry.name);
     prefs.putString(panKey, entry.panId);
@@ -96,6 +109,8 @@ void DroidPersistence::save(const DroidStore &store) {
     prefs.putUChar(typeKey, static_cast<uint8_t>(entry.linkType));
     prefs.putString(addressKey, entry.address);
     prefs.putUChar(channelKey, entry.channel);
+    prefs.putString(bleAddressKey, entry.bleAddress);
+    prefs.putUChar(bleTypeKey, entry.bleAddressType);
   }
 
   prefs.end();

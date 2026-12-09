@@ -11,10 +11,11 @@
 enum class DroidLinkType : uint8_t {
   kXbee = 0,
   kEspNow,
+  kBluetooth,  // Bluetooth Low Energy, the ESP32's own radio
   kCount,
 };
 
-// "XBee", "ESP-NOW", for the menu.
+// "XBee", "ESP-NOW", "Bluetooth", for the menu.
 const char *droidLinkTypeName(DroidLinkType type);
 
 // Pure in-memory droid list (name, connection and encryption settings), the data a user builds
@@ -37,6 +38,11 @@ struct DroidEntry {
   // scan.
   char address[kMaxAddressLength + 1] = {};
   uint8_t channel = 0;
+  // Bluetooth: the droid's device address and its type (0 public, 1
+  // random), found by a scan. Separate from ESP-NOW's address, so
+  // switching between the two keeps both.
+  char bleAddress[kMaxAddressLength + 1] = {};
+  uint8_t bleAddressType = 0;
   // Encryption: Zigbee EE/KY on the XBee, the peer key (LMK) on
   // ESP-NOW. The key is kept even while encryption is off, so turning it
   // back on doesn't need it typed again.
@@ -68,6 +74,7 @@ class DroidStore {
   // settings, so switching back doesn't lose them.
   bool setXbee(size_t index, const char *panId);
   bool setEspNow(size_t index, const char *address, uint8_t channel);
+  bool setBluetooth(size_t index, const char *address, uint8_t addressType);
   bool setEncrypted(size_t index, bool encrypted);
   bool setLinkKey(size_t index, const char *linkKey);
 

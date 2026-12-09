@@ -10,6 +10,7 @@ A controller talks to one droid at a time, over one of these links (picked per d
 |---|---|---|
 | XBee | XBee3 on the optional carrier, Zigbee | PAN ID typed in on the controller |
 | ESP-NOW | The ESP32-S3's WiFi radio | A scan from the controller (probe and reply, below) |
+| Bluetooth | The ESP32-S3's Bluetooth LE radio | A scan from the controller for the Snips service |
 
 Only the active link's radio is on. Every link carries the same two application packets, described first.
 
@@ -174,3 +175,92 @@ safer on a busy receiver.
 
 The controller side is [`src/espnow_link.cpp`](../src/espnow_link.cpp), with the frame format in
 [`include/espnow_protocol.h`](../include/espnow_protocol.h).
+
+## Bluetooth
+
+Bluetooth Low Energy, with the controller as the central and the receiver as a peripheral that advertises
+the Snips service. The controller connects to one receiver at a time and stays connected while that droid
+is in use.
+
+### GATT layout
+
+| | UUID | Properties | Carries |
+|---|---|---|---|
+| Service | `5a1c0001-8f1e-4c4b-9d2a-6e5f00c0ffee` | | |
+| Uplink | `5a1c0002-8f1e-4c4b-9d2a-6e5f00c0ffee` | Write without response | The 17-byte uplink |
+| Downlink | `5a1c0003-8f1e-4c4b-9d2a-6e5f00c0ffee` | Notify | The 23-byte downlink |
+
+The packets are the application packets above, with no extra header: one write or notification per packet.
+
+The 23-byte downlink doesn't fit the default ATT MTU of 23, which carries 20 bytes per notification. The
+controller asks for an MTU of 64 when it connects. A receiver must accept at least 26.
+
+### Being found
+
+When someone adds or re-finds a droid, the controller scans for 4 seconds (active scan) and lists every
+device that advertises the Snips service UUID. It shows the advertised name, up to 16 characters, in the
+advertisement or the scan response. A receiver with no name shows its address.
+
+The controller saves the receiver's address and its type (public or random). Use a public or a static
+random address: a resolvable private address changes, and the controller won't find the droid again.
+
+### Talking
+
+When the droid is switched to, the controller connects, finds the service, and subscribes to the downlink
+notifications. Then it writes an uplink each time it sends one. A receiver should treat a write from the
+controller as its sign of life and keep the connection open.
+
+If the connection doesn't come up or drops, the controller tries again after 0.5 s, doubling the wait up
+to 8 s between tries, until the droid is back. A drop after a working connection starts over at 0.5 s. The status screen shows no signal until the connection is back.
+
+### Encryption
+
+Not yet. Bluetooth droids have no Encryption or Set link key option, and the link isn't bonded or
+encrypted. Use the XBee or ESP-NOW with encryption where that matters.
+
+### Example receiver
+
+An ESP32 receiver with [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) 2.x. `handleUplink` and
+the downlink you build are yours, as in the ESP-NOW example.
+
+```cpp
+#include <NimBLEDevice.h>
+
+static NimBLECharacteristic *downlink = nullptr;
+
+class UplinkWrites : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &) override {
+    const NimBLEAttValue value = c->getValue();
+    if (value.size() == 17) handleUplink(value.data());
+  }
+};
+static UplinkWrites uplinkWrites;
+
+void setup() {
+  NimBLEDevice::init("R2-D2");
+  NimBLEDevice::setMTU(64);
+  NimBLEServer *server = NimBLEDevice::createServer();
+  server->advertiseOnDisconnect(true);
+  NimBLEService *service =
+      server->createService("5a1c0001-8f1e-4c4b-9d2a-6e5f00c0ffee");
+  NimBLECharacteristic *uplink = service->createCharacteristic(
+      "5a1c0002-8f1e-4c4b-9d2a-6e5f00c0ffee", NIMBLE_PROPERTY::WRITE_NR);
+  uplink->setCallbacks(&uplinkWrites);
+  downlink = service->createCharacteristic(
+      "5a1c0003-8f1e-4c4b-9d2a-6e5f00c0ffee", NIMBLE_PROPERTY::NOTIFY);
+  service->start();
+  NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
+  advertising->addServiceUUID(service->getUUID());
+  advertising->setName("R2-D2");
+  advertising->start();
+}
+
+// Call with a filled-in 23-byte downlink whenever there's news.
+void sendDownlink(const uint8_t packet[23]) {
+  downlink->setValue(packet, 23);
+  downlink->notify();
+}
+```
+
+The controller side is [`src/ble_link.cpp`](../src/ble_link.cpp), with the UUIDs in
+[`include/ble_protocol.h`](../include/ble_protocol.h).

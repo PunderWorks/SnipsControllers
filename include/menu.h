@@ -103,12 +103,17 @@ enum class FactoryResetChoice {
 enum class DroidOptionsRow {
   kRename = 0,      // edit the name, starting from the current one
   kConnection,      // pick the link type, then its address
-  kAddress,         // XBee: edit the PAN ID; ESP-NOW: scan again
+  kAddress,         // XBee: edit the PAN ID; ESP-NOW/Bluetooth: scan again
   kEncryption,      // toggles; turning on with no key asks for one first
   kLinkKey,         // type a new key (also turns encryption on)
   kDelete,
   kCount,
 };
+
+// The options a droid's screen shows, in order, into rows (room for
+// kCount); returns how many. Bluetooth droids have no encryption yet, so
+// they skip Encryption and Set link key.
+int droidOptionsRows(const DroidEntry &droid, DroidOptionsRow *rows);
 
 // One row of the Power Config screen — Up/Down select a row, Enter
 // cycles that row's value.
@@ -280,6 +285,8 @@ class MenuController {
   void setScanner(DroidLinkType type, DroidScanner *scanner);
   const DroidScanner *scanner() const;
   int selectedScanIndex() const { return scanIndex_; }
+  // The link type Find Droid is scanning for.
+  DroidLinkType scanLinkType() const { return pendingDroid_.linkType; }
 
   // The connection choice's highlighted link type.
   DroidLinkType selectedLinkType() const {
@@ -312,9 +319,9 @@ class MenuController {
   // A change to the droid that's currently in use is applied to the radio
   // right away, showing the Switch Droid result screen.
   bool encryptionChoiceOn() const { return encryptionChoiceOn_; }
-  DroidOptionsRow selectedDroidOptionsRow() const {
-    return static_cast<DroidOptionsRow>(droidOptionsRowIndex_);
-  }
+  // The highlighted row of the selected droid's options (which rows
+  // there are depends on its link type, see droidOptionsRows()).
+  DroidOptionsRow selectedDroidOptionsRow() const;
   // True while the name, connection, PAN ID, scan or link key is for a
   // saved droid (its options screen), false while adding a new one.
   bool editingDroid() const { return editingDroid_; }
@@ -388,7 +395,8 @@ class MenuController {
   void chooseLink();
   void startPanIdEntry(bool editing);
   void finishPanIdEntry();
-  void startScan(bool editing);
+  void startScan(DroidLinkType type, bool editing);
+  int droidOptionsRowCount() const;
   void pickScanResult();
   DroidScanner *activeScanner();
   // The droid being added (name, link and address so far), saved with

@@ -15,6 +15,7 @@ const char *droidLinkTypeName(DroidLinkType type) {
   switch (type) {
     case DroidLinkType::kXbee: return "XBee";
     case DroidLinkType::kEspNow: return "ESP-NOW";
+    case DroidLinkType::kBluetooth: return "Bluetooth";
     case DroidLinkType::kCount: break;
   }
   return "?";
@@ -63,6 +64,8 @@ bool DroidStore::add(const DroidEntry &entry) {
   copyField(copy.panId, entry.panId, DroidEntry::kMaxPanIdLength);
   copyField(copy.address, entry.address, DroidEntry::kMaxAddressLength);
   copy.channel = entry.channel;
+  copyField(copy.bleAddress, entry.bleAddress, DroidEntry::kMaxAddressLength);
+  copy.bleAddressType = entry.bleAddressType;
   copy.encrypted = entry.encrypted;
   copyLinkKey(&copy, entry.linkKey);
   ++count_;
@@ -116,4 +119,14 @@ bool DroidStore::findByPanId(const char *panId, size_t *outIndex) const {
     }
   }
   return false;
+}
+
+bool DroidStore::setBluetooth(size_t index, const char *address,
+                              uint8_t addressType) {
+  if (index >= count_) return false;
+  entries_[index].linkType = DroidLinkType::kBluetooth;
+  copyField(entries_[index].bleAddress, address,
+            DroidEntry::kMaxAddressLength);
+  entries_[index].bleAddressType = addressType;
+  return true;
 }

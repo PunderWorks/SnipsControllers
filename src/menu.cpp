@@ -133,6 +133,37 @@ DroidScanner *MenuController::activeScanner() {
   return scanners_[static_cast<int>(pendingDroid_.linkType)];
 }
 
+int droidOptionsRows(const DroidEntry &droid, DroidOptionsRow *rows) {
+  int count = 0;
+  for (int i = 0; i < static_cast<int>(DroidOptionsRow::kCount); ++i) {
+    const auto row = static_cast<DroidOptionsRow>(i);
+    const bool encryptionRow = row == DroidOptionsRow::kEncryption ||
+                               row == DroidOptionsRow::kLinkKey;
+    if (encryptionRow && droid.linkType == DroidLinkType::kBluetooth) continue;
+    rows[count++] = row;
+  }
+  return count;
+}
+
+// Only used on the options screen, which always has a droid selected.
+int MenuController::droidOptionsRowCount() const {
+  DroidOptionsRow rows[static_cast<int>(DroidOptionsRow::kCount)];
+  return droidOptionsRows(droidStore_.at(droidListIndex_), rows);
+}
+
+// Clamped, so a droid whose link changed to one with fewer rows still
+// shows a real one.
+DroidOptionsRow MenuController::selectedDroidOptionsRow() const {
+  if (droidListIndex_ >= static_cast<int>(droidStore_.count())) {
+    return DroidOptionsRow::kRename;
+  }
+  DroidOptionsRow rows[static_cast<int>(DroidOptionsRow::kCount)];
+  const int count = droidOptionsRows(droidStore_.at(droidListIndex_), rows);
+  const int index =
+      droidOptionsRowIndex_ < count ? droidOptionsRowIndex_ : count - 1;
+  return rows[index];
+}
+
 bool MenuController::linkPresent(DroidLinkType type) const {
   if (links_ == nullptr) return true;
   const DroidLink *link = links_->get(type);
@@ -224,8 +255,8 @@ void MenuController::onUp() {
       }
       break;
     case MenuScreen::kManageDroidsOptions:
-      droidOptionsRowIndex_ = wrapIndex(
-          droidOptionsRowIndex_ - 1, static_cast<int>(DroidOptionsRow::kCount));
+      droidOptionsRowIndex_ =
+          wrapIndex(droidOptionsRowIndex_ - 1, droidOptionsRowCount());
       break;
     case MenuScreen::kDisplayConfig:
       displayLayoutIndex_ = wrapIndex(displayLayoutIndex_ - 1,
@@ -305,8 +336,8 @@ void MenuController::onDown() {
       }
       break;
     case MenuScreen::kManageDroidsOptions:
-      droidOptionsRowIndex_ = wrapIndex(
-          droidOptionsRowIndex_ + 1, static_cast<int>(DroidOptionsRow::kCount));
+      droidOptionsRowIndex_ =
+          wrapIndex(droidOptionsRowIndex_ + 1, droidOptionsRowCount());
       break;
     case MenuScreen::kDisplayConfig:
       displayLayoutIndex_ = wrapIndex(displayLayoutIndex_ + 1,
@@ -796,7 +827,8 @@ void MenuController::chooseLink() {
       startPanIdEntry(editingDroid_);
       break;
     case DroidLinkType::kEspNow:
-      startScan(editingDroid_);
+    case DroidLinkType::kBluetooth:
+      startScan(pendingDroid_.linkType, editingDroid_);
       break;
     case DroidLinkType::kCount:
       break;
@@ -811,9 +843,9 @@ void MenuController::startPanIdEntry(bool editing) {
   screen_ = MenuScreen::kManageDroidsEnterPanId;
 }
 
-void MenuController::startScan(bool editing) {
+void MenuController::startScan(DroidLinkType type, bool editing) {
   editingDroid_ = editing;
-  pendingDroid_.linkType = DroidLinkType::kEspNow;
+  pendingDroid_.linkType = type;
   scanIndex_ = 0;
   if (DroidScanner *scanner = activeScanner()) scanner->startScan();
   screen_ = MenuScreen::kManageDroidsScan;
@@ -821,20 +853,35 @@ void MenuController::startScan(bool editing) {
 
 // Enter on Find Droid: the highlighted droid, or with nothing found once
 // the scan is over, a fresh scan. Picking stops the scan; adding moves on
-// to encryption, editing saves the new address (and link type) at once.
+// to encryption (ESP-NOW) or saves (Bluetooth), editing saves the new
+// address (and link type) at once.
 void MenuController::pickScanResult() {
   DroidScanner *scanner = activeScanner();
   if (scanner == nullptr) return;
   const ScanResults &results = scanner->results();
   if (results.count() == 0) {
-    if (!scanner->scanning()) startScan(editingDroid_);
+    if (!scanner->scanning()) startScan(pendingDroid_.linkType, editingDroid_);
     return;
   }
   const ScanResult &picked = results.at(static_cast<size_t>(scanIndex_));
   scanner->stopScan();
+  const bool bluetooth = pendingDroid_.linkType == DroidLinkType::kBluetooth;
   if (editingDroid_) {
-    droidStore_.setEspNow(droidListIndex_, picked.address, picked.channel);
+    if (bluetooth) {
+      droidStore_.setBluetooth(droidListIndex_, picked.address,
+                               picked.addressType);
+    } else {
+      droidStore_.setEspNow(droidListIndex_, picked.address, picked.channel);
+    }
     finishDroidEdit();
+    return;
+  }
+  if (bluetooth) {
+    // No encryption step: Bluetooth droids don't have it yet.
+    std::strncpy(pendingDroid_.bleAddress, picked.address,
+                 DroidEntry::kMaxAddressLength);
+    pendingDroid_.bleAddressType = picked.addressType;
+    addPendingDroid(/*encrypted=*/false, nullptr);
     return;
   }
   std::strncpy(pendingDroid_.address, picked.address,
@@ -918,10 +965,10 @@ void MenuController::onDroidOptionsEnter() {
       startLinkChoice(/*editing=*/true);
       break;
     case DroidOptionsRow::kAddress:
-      if (droid.linkType == DroidLinkType::kEspNow) {
-        startScan(/*editing=*/true);
-      } else {
+      if (droid.linkType == DroidLinkType::kXbee) {
         startPanIdEntry(/*editing=*/true);
+      } else {
+        startScan(droid.linkType, /*editing=*/true);
       }
       break;
     case DroidOptionsRow::kEncryption:
@@ -1155,12 +1202,11 @@ const char *droidOptionsRowLabel(const DroidEntry &droid, DroidOptionsRow row,
   switch (row) {
     case DroidOptionsRow::kRename: return "Rename";
     case DroidOptionsRow::kConnection:
-      std::snprintf(buf, capacity, "Connection: %s",
+      std::snprintf(buf, capacity, "Connect: %s",
                     droidLinkTypeName(droid.linkType));
       return buf;
     case DroidOptionsRow::kAddress:
-      return droid.linkType == DroidLinkType::kEspNow ? "Find droid"
-                                                      : "PAN ID";
+      return droid.linkType == DroidLinkType::kXbee ? "PAN ID" : "Find droid";
     case DroidOptionsRow::kEncryption:
       std::snprintf(buf, capacity, "Encryption: %s",
                     droid.encrypted ? "On" : "Off");
@@ -1179,7 +1225,12 @@ void renderDroidOptionDetail(const DroidEntry &droid, DroidOptionsRow row,
   switch (row) {
     case DroidOptionsRow::kConnection:
     case DroidOptionsRow::kAddress:
-      if (droid.linkType == DroidLinkType::kEspNow) {
+      if (droid.linkType == DroidLinkType::kBluetooth) {
+        std::snprintf(line, sizeof(line), "Addr: %s", droid.bleAddress);
+        screen->setLine(5, line);
+        screen->setLine(6, droid.bleAddressType == 0 ? "Type: public"
+                                                     : "Type: random");
+      } else if (droid.linkType == DroidLinkType::kEspNow) {
         std::snprintf(line, sizeof(line), "MAC: %s", droid.address);
         screen->setLine(5, line);
         std::snprintf(line, sizeof(line), "Channel: %u",
@@ -1246,8 +1297,9 @@ void renderLinkChoice(const MenuController &menu, ScreenBuffer *screen) {
   screen->setLine(7, "Click: choose");
 }
 
-// Find Droid: what the scan has found so far, five at a time, each with
-// its WiFi channel. A droid that answered without a name shows its MAC.
+// Find Droid: what the scan has found so far, five at a time, ESP-NOW
+// ones with their WiFi channel. A droid that answered without a name
+// shows its address.
 void renderScan(const MenuController &menu, ScreenBuffer *screen) {
   screen->setLine(0, "Find Droid");
   const DroidScanner *scanner = menu.scanner();
@@ -1274,11 +1326,15 @@ void renderScan(const MenuController &menu, ScreenBuffer *screen) {
     const size_t i = static_cast<size_t>(windowStart + row);
     if (i >= count) break;
     const ScanResult &result = scanner->results().at(i);
-    // "> " + 13 + " ch" + 2 digits fits a line.
-    std::snprintf(line, sizeof(line), "%s%.13s ch%u",
-                  static_cast<int>(i) == selected ? "> " : "  ",
-                  result.name[0] != '\0' ? result.name : result.address,
-                  static_cast<unsigned>(result.channel));
+    const char *marker = static_cast<int>(i) == selected ? "> " : "  ";
+    const char *label = result.name[0] != '\0' ? result.name : result.address;
+    if (menu.scanLinkType() == DroidLinkType::kEspNow) {
+      // "> " + 13 + " ch" + 2 digits fits a line.
+      std::snprintf(line, sizeof(line), "%s%.13s ch%u", marker, label,
+                    static_cast<unsigned>(result.channel));
+    } else {
+      std::snprintf(line, sizeof(line), "%s%s", marker, label);
+    }
     screen->setLine(2 + row, line);
   }
   if (count > 0) screen->setLine(7, "Click: pick");
@@ -1290,23 +1346,25 @@ void renderDroidOptions(const MenuController &menu, ScreenBuffer *screen) {
   const DroidEntry &droid = menu.droidStore().at(menu.selectedDroidListIndex());
   screen->setLine(0, droid.name);
   constexpr int kVisibleRows = 4;
-  constexpr int kRowCount = static_cast<int>(DroidOptionsRow::kCount);
-  const int selected = static_cast<int>(menu.selectedDroidOptionsRow());
+  DroidOptionsRow rows[static_cast<int>(DroidOptionsRow::kCount)];
+  const int rowCount = droidOptionsRows(droid, rows);
+  const DroidOptionsRow selectedRow = menu.selectedDroidOptionsRow();
+  int selected = 0;
+  while (rows[selected] != selectedRow) ++selected;
   int windowStart = selected - (kVisibleRows - 1);
   if (windowStart < 0) windowStart = 0;
-  if (windowStart > kRowCount - kVisibleRows) {
-    windowStart = kRowCount - kVisibleRows;
+  if (windowStart > rowCount - kVisibleRows) {
+    windowStart = rowCount - kVisibleRows;
   }
   char label[ScreenBuffer::kMaxLineLength + 1];
   char line[ScreenBuffer::kMaxLineLength + 1];
   for (int row = 0; row < kVisibleRows; ++row) {
     const int i = windowStart + row;
     std::snprintf(line, sizeof(line), "%s%s", i == selected ? "> " : "  ",
-                  droidOptionsRowLabel(droid, static_cast<DroidOptionsRow>(i),
-                                       label, sizeof(label)));
+                  droidOptionsRowLabel(droid, rows[i], label, sizeof(label)));
     screen->setLine(1 + row, line);
   }
-  renderDroidOptionDetail(droid, menu.selectedDroidOptionsRow(), screen);
+  renderDroidOptionDetail(droid, selectedRow, screen);
 }
 
 // A titled list with a "> " cursor, for the main menu and its submenus.

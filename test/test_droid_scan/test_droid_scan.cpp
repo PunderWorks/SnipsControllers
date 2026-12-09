@@ -18,6 +18,15 @@ void test_adds_in_order() {
   TEST_ASSERT_EQUAL_STRING("BB-8", results.at(1).name);
 }
 
+void test_address_type_defaults_to_public_and_updates() {
+  ScanResults results;
+  results.add("D-O", "C0FFEE000001", 0);
+  TEST_ASSERT_EQUAL_UINT8(0, results.at(0).addressType);
+  results.add("D-O", "C0FFEE000001", 0, 1);
+  TEST_ASSERT_EQUAL_UINT(1, results.count());
+  TEST_ASSERT_EQUAL_UINT8(1, results.at(0).addressType);
+}
+
 void test_same_address_updates_instead_of_adding() {
   ScanResults results;
   results.add("R2-D2", "AABBCCDDEEFF", 6);
@@ -60,6 +69,7 @@ void test_at_out_of_range_and_clear() {
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_adds_in_order);
+  RUN_TEST(test_address_type_defaults_to_public_and_updates);
   RUN_TEST(test_same_address_updates_instead_of_adding);
   RUN_TEST(test_stops_at_capacity);
   RUN_TEST(test_names_are_cut_and_cleaned);
