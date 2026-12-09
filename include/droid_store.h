@@ -1,11 +1,23 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "link_key.h"
 #include "pan_id.h"
 
-// Pure in-memory droid list (name, PAN ID and encryption settings), the data a user builds
+// How the controller reaches a droid. Only one is in use at a time (see
+// droid_link.h). Stored by number, so append new ones at the end.
+enum class DroidLinkType : uint8_t {
+  kXbee = 0,
+  kEspNow,
+  kCount,
+};
+
+// "XBee", "ESP-NOW", for the menu.
+const char *droidLinkTypeName(DroidLinkType type);
+
+// Pure in-memory droid list (name, connection and encryption settings), the data a user builds
 // up via the Manage Droids menu screen. Knows nothing about persistence —
 // see droid_persistence.h for the thin NVS adapter that saves/restores it.
 struct DroidEntry {
@@ -13,12 +25,21 @@ struct DroidEntry {
   static constexpr size_t kMaxPanIdLength = PanId::kHexLength;
 
   static constexpr size_t kMaxLinkKeyLength = LinkKey::kHexLength;
+  // A 48-bit radio address as 12 hex digits, no separators (see
+  // mac_address.h).
+  static constexpr size_t kMaxAddressLength = 12;
 
   char name[kMaxNameLength + 1] = {};
+  DroidLinkType linkType = DroidLinkType::kXbee;
+  // XBee: the droid's network.
   char panId[kMaxPanIdLength + 1] = {};
-  // Zigbee encryption (XBee EE/KY) for this droid's network. The key is
-  // kept even while encryption is off, so turning it back on doesn't
-  // need it typed again.
+  // ESP-NOW: the droid's MAC address and WiFi channel (1-13), found by a
+  // scan.
+  char address[kMaxAddressLength + 1] = {};
+  uint8_t channel = 0;
+  // Encryption: Zigbee EE/KY on the XBee, the peer key (LMK) on
+  // ESP-NOW. The key is kept even while encryption is off, so turning it
+  // back on doesn't need it typed again.
   bool encrypted = false;
   char linkKey[kMaxLinkKeyLength + 1] = {};
 };
@@ -37,11 +58,16 @@ class DroidStore {
   // may be null (no key).
   bool add(const char *name, const char *panId, bool encrypted = false,
            const char *linkKey = nullptr);
+  // Any link type. Strings are cut to their field's length.
+  bool add(const DroidEntry &entry);
 
   // Each returns false (no-op) if index is out of range. linkKey may be
   // null (clears it).
   bool rename(size_t index, const char *name);
-  bool setPanId(size_t index, const char *panId);
+  // Each switches the droid to that link type, keeping the other type's
+  // settings, so switching back doesn't lose them.
+  bool setXbee(size_t index, const char *panId);
+  bool setEspNow(size_t index, const char *address, uint8_t channel);
   bool setEncrypted(size_t index, bool encrypted);
   bool setLinkKey(size_t index, const char *linkKey);
 

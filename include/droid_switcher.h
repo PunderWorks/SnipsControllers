@@ -26,6 +26,10 @@ enum class DroidSwitchResult {
   kSetPanFailed,
   kRejoinFailed,
   kNoTransport,
+  // ESP-NOW: a saved MAC address or channel that can't be used, or the
+  // WiFi radio wouldn't start.
+  kInvalidAddress,
+  kRadioFailed,
 };
 
 // Pure orchestration of the leave/set-PAN/rejoin sequence — testable
@@ -44,4 +48,11 @@ class DroidSwitcher {
   // (returns kNoTransport without touching it).
   static DroidSwitchResult switchTo(const DroidEntry &droid,
                                     XbeeTransport *transport);
+
+  // Factory Reset: leaves the network and clears encryption and the PAN
+  // ID (to all zeros, Digi's "unconfigured"), committed by the PAN ID's
+  // WR. Deliberately no rejoin: the radio should sit disconnected until a
+  // droid is picked, not join whatever it finds. Null transport is a
+  // no-op.
+  static void forget(XbeeTransport *transport);
 };

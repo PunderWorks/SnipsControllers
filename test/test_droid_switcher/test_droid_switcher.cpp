@@ -174,6 +174,20 @@ void test_unencrypted_droid_ignores_a_stored_key() {
   TEST_ASSERT_FALSE(transport.lastEncrypted);
 }
 
+
+void test_forget_leaves_and_clears_encryption_and_pan() {
+  FakeTransport transport;
+  DroidSwitcher::forget(&transport);
+  TEST_ASSERT_EQUAL_STRING("leave,enc,pan", transport.calls.c_str());
+  TEST_ASSERT_FALSE(transport.lastEncrypted);
+  TEST_ASSERT_EQUAL_STRING("0000000000000000", transport.lastPanId.c_str());
+  TEST_ASSERT_FALSE(transport.rejoinCalled);
+}
+
+void test_forget_without_transport_is_a_noop() {
+  DroidSwitcher::forget(nullptr);  // must not crash
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_switch_succeeds_when_every_step_succeeds);
@@ -187,5 +201,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_encrypted_switch_sends_padded_key);
   RUN_TEST(test_encrypted_switch_with_missing_or_bad_key_touches_nothing);
   RUN_TEST(test_unencrypted_droid_ignores_a_stored_key);
+  RUN_TEST(test_forget_leaves_and_clears_encryption_and_pan);
+  RUN_TEST(test_forget_without_transport_is_a_noop);
   return UNITY_END();
 }
