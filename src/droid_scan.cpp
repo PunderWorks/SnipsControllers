@@ -20,7 +20,7 @@ const ScanResult &ScanResults::at(size_t index) const {
 }
 
 void ScanResults::add(const char *name, const char *address,
-                      uint8_t channel) {
+                      uint8_t channel, uint8_t addressType) {
   ScanResult *slot = nullptr;
   for (size_t i = 0; i < count_; ++i) {
     if (std::strcmp(results_[i].address, address) == 0) {
@@ -35,4 +35,5 @@ void ScanResults::add(const char *name, const char *address,
   }
   copyPrintable(slot->name, name, DroidEntry::kMaxNameLength);
   slot->channel = channel;
+  slot->addressType = addressType;
 }

@@ -17,6 +17,7 @@
 #include "droid_link.h"
 #include "droid_persistence.h"
 #include "espnow_link.h"
+#include "ble_link.h"
 #include "firmware_version.h"
 #include "frame_buffer.h"
 #include "icm42670p_registers.h"
@@ -67,6 +68,7 @@ XbeeControl xbeeControl;
 // droid_link.h).
 XbeeDroidLink xbeeLink(&xbeeControl);
 EspNowLink espNowLink;
+BleLink bleLink;
 DroidLinks droidLinks;
 StatusLayout statusLayout = StatusLayout::kStatusBars;
 StatusData statusData;
@@ -635,8 +637,10 @@ void setup() {
 
   droidLinks.set(DroidLinkType::kXbee, &xbeeLink);
   droidLinks.set(DroidLinkType::kEspNow, &espNowLink);
+  droidLinks.set(DroidLinkType::kBluetooth, &bleLink);
   menuController.setDroidLinks(&droidLinks);
   menuController.setScanner(DroidLinkType::kEspNow, &espNowLink);
+  menuController.setScanner(DroidLinkType::kBluetooth, &bleLink);
 
   restoreCurrentDroid();
 
@@ -855,6 +859,7 @@ void loop() {
 
   // Moves a Find Droid scan along (a no-op otherwise).
   espNowLink.update(now);
+  bleLink.update(now);
 
   // Only touch the display when something actually changed — a full
   // redraw every tick would be needless I2C traffic for static text.

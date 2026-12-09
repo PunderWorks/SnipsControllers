@@ -2503,14 +2503,14 @@ void test_render_droid_options() {
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("R2-D2", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("> Rename", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("  Connection: XBee", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Connect: XBee", screen.line(2));
   TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(3));
   TEST_ASSERT_EQUAL_STRING("  Encryption: On", screen.line(4));
   TEST_ASSERT_EQUAL_STRING("", screen.line(5));  // Rename has no detail
 
   menu.onDown();  // Connection: the XBee's address below
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("> Connection: XBee", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("> Connect: XBee", screen.line(2));
   TEST_ASSERT_EQUAL_STRING("PAN: 4133", screen.line(5));
 
   menu.onDown();  // PAN ID: the saved value below
@@ -2525,7 +2525,7 @@ void test_render_droid_options() {
 
   menu.onDown();  // the window scrolls with the selection
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("  Connection: XBee", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  Connect: XBee", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(4));
   // Readable, plus the hex to set the same key on the droid in XCTU.
   TEST_ASSERT_EQUAL_STRING("Key: R2D2", screen.line(5));
@@ -2964,7 +2964,7 @@ void test_connection_choice_wraps() {
   menu.onDone();
   TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.selectedLinkType());
   menu.onUp();
-  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == menu.selectedLinkType());
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == menu.selectedLinkType());
   menu.onDown();
   TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.selectedLinkType());
 }
@@ -3267,7 +3267,7 @@ void test_render_espnow_droid_options() {
   menu.setDroidStore(espNowStore());
   openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("> Connection: ESP-NOW", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("> Connect: ESP-NOW", screen.line(2));
   TEST_ASSERT_EQUAL_STRING("  Find droid", screen.line(3));
   TEST_ASSERT_EQUAL_STRING("MAC: AABBCCDDEEFF", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("Channel: 6", screen.line(6));
@@ -3317,6 +3317,215 @@ void test_render_device_info_mac() {
   menu.onEnter(0, 0, 0);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("MAC: 240AC4000001", screen.line(2));
+}
+
+
+// ---- Bluetooth droids (#165) ----------------------------------------------
+
+namespace {
+
+// All three links, each scanning link with its own scanner.
+struct ThreeLinkRig : TwoLinkRig {
+  explicit ThreeLinkRig(MenuController *menu) : TwoLinkRig(menu) {
+    links.set(DroidLinkType::kBluetooth, &ble);
+    menu->setScanner(DroidLinkType::kBluetooth, &bleScanner);
+  }
+  FakeEspNowLink ble;
+  FakeScanner bleScanner;
+};
+
+// Like addEspNowDroidUpToScan, picking Bluetooth instead.
+void addBluetoothDroidUpToScan(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kManageDroids);
+  menu->onEnter(0, 0, 0);
+  menu->onEnter(0, 0, 0);
+  menu->onDown();
+  menu->onDown();
+  menu->onEnter(0, 0, 0);
+  menu->onDone();          // -> connection
+  menu->onUp();            // XBee -> Bluetooth (wraps)
+  menu->onEnter(0, 0, 0);  // -> Find Droid
+}
+
+DroidStore bluetoothStore() {
+  DroidStore store;
+  DroidEntry entry;
+  std::strcpy(entry.name, "D-O");
+  entry.linkType = DroidLinkType::kBluetooth;
+  std::strcpy(entry.bleAddress, "C0FFEE000001");
+  entry.bleAddressType = 1;
+  std::strcpy(entry.address, "AABBCCDDEEFF");
+  entry.channel = 6;
+  store.add(entry);
+  return store;
+}
+
+}  // namespace
+
+void test_add_bluetooth_droid_through_its_own_scanner() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  addBluetoothDroidUpToScan(&menu);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == menu.scanLinkType());
+  TEST_ASSERT_EQUAL_INT(1, rig.bleScanner.startCount);
+  TEST_ASSERT_EQUAL_INT(0, rig.scanner.startCount);  // not ESP-NOW's
+  rig.bleScanner.found.add("D-O", "C0FFEE000001", 0, 1);
+  menu.onEnter(0, 0, 0);  // pick: saved at once, no encryption step
+  TEST_ASSERT_EQUAL_INT(1, rig.bleScanner.stopCount);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  const DroidEntry &droid = menu.droidStore().at(0);
+  TEST_ASSERT_EQUAL_STRING("B", droid.name);
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == droid.linkType);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE000001", droid.bleAddress);
+  TEST_ASSERT_EQUAL_UINT8(1, droid.bleAddressType);
+  TEST_ASSERT_EQUAL_STRING("", droid.address);
+  TEST_ASSERT_FALSE(droid.encrypted);
+}
+
+void test_back_from_bluetooth_scan_stops_its_scanner() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  addBluetoothDroidUpToScan(&menu);
+  menu.onBack();
+  TEST_ASSERT_EQUAL_INT(1, rig.bleScanner.stopCount);
+  TEST_ASSERT_EQUAL_INT(0, rig.scanner.stopCount);
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+}
+
+// Bluetooth droids have no encryption yet: four rows, Delete last.
+void test_bluetooth_droid_options_skip_encryption() {
+  MenuController menu;
+  ScreenBuffer screen;
+  menu.setDroidStore(bluetoothStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("D-O", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("  Rename", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Connect: Bluetooth", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Find droid", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("  Delete", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("Addr: C0FFEE000001", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Type: random", screen.line(6));
+  menu.onDown();
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
+  menu.onDown();  // wraps over four rows
+  TEST_ASSERT_TRUE(DroidOptionsRow::kRename == menu.selectedDroidOptionsRow());
+  menu.onUp();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsDeleteConfirm ==
+                   menu.currentScreen());
+}
+
+void test_render_public_bluetooth_address_type() {
+  MenuController menu;
+  ScreenBuffer screen;
+  DroidStore store = bluetoothStore();
+  DroidEntry entry = store.at(0);
+  entry.bleAddressType = 0;
+  store.remove(0);
+  store.add(entry);
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Find droid", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Type: public", screen.line(6));
+}
+
+// The row index is clamped when the droid's link leaves fewer rows, e.g.
+// Delete (row 6 of an XBee droid) on a droid that's now Bluetooth.
+void test_selected_option_is_clamped_to_the_droids_rows() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kDelete);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
+  DroidStore changed = menu.droidStore();
+  changed.setBluetooth(0, "C0FFEE000001", 0);
+  menu.setDroidStore(changed);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Delete", screen.line(4));
+}
+
+void test_selected_option_without_droids_is_rename() {
+  MenuController menu;
+  TEST_ASSERT_TRUE(DroidOptionsRow::kRename == menu.selectedDroidOptionsRow());
+}
+
+void test_changing_the_current_droid_to_bluetooth_switches_radios() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  menu.setCurrentDroidName("R2-D2");
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  menu.onEnter(0, 0, 0);  // -> connection choice, on XBee
+  menu.onUp();            // -> Bluetooth
+  menu.onEnter(0, 0, 0);  // -> Find Droid
+  rig.bleScanner.found.add("R2", "C0FFEE000002", 0, 0);
+  menu.onEnter(0, 0, 0);  // pick: saved and applied
+  TEST_ASSERT_TRUE(MenuScreen::kSwitchDroidResult == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == rig.links.activeType());
+  TEST_ASSERT_TRUE(rig.ble.enabled);
+  TEST_ASSERT_FALSE(rig.xbee.enabled);
+  TEST_ASSERT_FALSE(rig.espNow.enabled);
+  TEST_ASSERT_EQUAL_STRING("C0FFEE000002", rig.ble.lastDroid.bleAddress);
+  TEST_ASSERT_EQUAL_STRING("4133", menu.droidStore().at(0).panId);
+}
+
+void test_find_droid_row_rescans_a_bluetooth_droid() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  menu.setDroidStore(bluetoothStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, rig.bleScanner.startCount);
+  rig.bleScanner.found.add("", "C0FFEE000009", 0, 0);
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  // No channel for Bluetooth; an unnamed droid shows its address.
+  TEST_ASSERT_EQUAL_STRING("> C0FFEE000009", screen.line(2));
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("C0FFEE000009", menu.droidStore().at(0).bleAddress);
+  TEST_ASSERT_EQUAL_UINT8(0, menu.droidStore().at(0).bleAddressType);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", menu.droidStore().at(0).address);
+}
+
+void test_switch_to_a_bluetooth_droid() {
+  MenuController menu;
+  ThreeLinkRig rig(&menu);
+  menu.setDroidStore(bluetoothStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
+  TEST_ASSERT_EQUAL_STRING("D-O", menu.currentDroidName());
+  TEST_ASSERT_TRUE(DroidLinkType::kBluetooth == rig.links.activeType());
+}
+
+void test_droid_options_rows_by_link() {
+  DroidOptionsRow rows[static_cast<int>(DroidOptionsRow::kCount)];
+  DroidEntry droid;
+  TEST_ASSERT_EQUAL_INT(6, droidOptionsRows(droid, rows));
+  droid.linkType = DroidLinkType::kEspNow;
+  TEST_ASSERT_EQUAL_INT(6, droidOptionsRows(droid, rows));
+  droid.linkType = DroidLinkType::kBluetooth;
+  TEST_ASSERT_EQUAL_INT(4, droidOptionsRows(droid, rows));
+  TEST_ASSERT_TRUE(DroidOptionsRow::kRename == rows[0]);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kConnection == rows[1]);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kAddress == rows[2]);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == rows[3]);
 }
 
 int main(int argc, char **argv) {
@@ -3526,6 +3735,16 @@ int main(int argc, char **argv) {
   RUN_TEST(test_render_scan_screen_scrolls);
   RUN_TEST(test_render_espnow_droid_options);
   RUN_TEST(test_switch_result_texts_for_espnow);
+  RUN_TEST(test_add_bluetooth_droid_through_its_own_scanner);
+  RUN_TEST(test_back_from_bluetooth_scan_stops_its_scanner);
+  RUN_TEST(test_bluetooth_droid_options_skip_encryption);
+  RUN_TEST(test_render_public_bluetooth_address_type);
+  RUN_TEST(test_selected_option_is_clamped_to_the_droids_rows);
+  RUN_TEST(test_selected_option_without_droids_is_rename);
+  RUN_TEST(test_changing_the_current_droid_to_bluetooth_switches_radios);
+  RUN_TEST(test_find_droid_row_rescans_a_bluetooth_droid);
+  RUN_TEST(test_switch_to_a_bluetooth_droid);
+  RUN_TEST(test_droid_options_rows_by_link);
   RUN_TEST(test_render_device_info_mac);
   return UNITY_END();
 }

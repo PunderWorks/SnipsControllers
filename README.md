@@ -46,7 +46,7 @@ droid, volume levels, etc.
 
 These controllers are designed to work with Xbee3 modules for long distance secure
 communication, but also, since they are powered by ESP32-S3-MINI-1U modules, they also
-support ESP-NOW, with no XBee needed, and Bluetooth is planned. Each saved droid has its own
+support ESP-NOW and Bluetooth LE, with no XBee needed. Each saved droid has its own
 connection type, and the controller can swap between droids.
 
 What goes over the air is documented in [`docs/wireless-protocol.md`](docs/wireless-protocol.md),

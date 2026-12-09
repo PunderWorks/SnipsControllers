@@ -6,11 +6,13 @@
 #include "droid_store.h"
 
 // One droid a scan found: the name it answered with, its address (12 hex
-// digits, see mac_address.h) and, for ESP-NOW, its WiFi channel.
+// digits, see mac_address.h) and, for ESP-NOW, its WiFi channel or, for
+// Bluetooth, its address type (0 public, 1 random).
 struct ScanResult {
   char name[DroidEntry::kMaxNameLength + 1] = {};
   char address[DroidEntry::kMaxAddressLength + 1] = {};
   uint8_t channel = 0;
+  uint8_t addressType = 0;
 };
 
 // What a scan has found so far, one entry per address, in the order they
@@ -28,7 +30,8 @@ class ScanResults {
   // instead of adding a second entry. A new one past kMaxResults is
   // dropped. Names are cut to fit and anything outside printable ASCII
   // shows as '?', so a receiver can't put garbage on the screen.
-  void add(const char *name, const char *address, uint8_t channel);
+  void add(const char *name, const char *address, uint8_t channel,
+           uint8_t addressType = 0);
 
  private:
   ScanResult results_[kMaxResults];
