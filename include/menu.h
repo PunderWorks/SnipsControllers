@@ -95,7 +95,9 @@ enum class FactoryResetChoice {
 // One row of a saved droid's options screen (Manage Droids, then pick a
 // droid). Up/Down select a row, Enter acts on it.
 enum class DroidOptionsRow {
-  kEncryption = 0,  // toggles; turning on with no key asks for one first
+  kRename = 0,      // edit the name, starting from the current one
+  kPanId,           // edit the PAN ID, starting from the current one
+  kEncryption,      // toggles; turning on with no key asks for one first
   kLinkKey,         // type a new key (also turns encryption on)
   kDelete,
   kCount,
@@ -172,8 +174,11 @@ class MenuController {
 
   // Finishes the text entry screen being shown (Macro1 — see
   // SnipsController.ino): the droid name moves on to the PAN ID, the PAN
-  // ID to the encryption choice (refused while empty), and the link key
-  // is saved (entry starts over if it's empty). No-op on other screens.
+  // ID to the encryption choice, and the link key is saved (entry starts
+  // over if it's empty). An empty name or PAN ID is refused: entry stays
+  // open. While editing a saved droid (editingDroid()), the name or PAN
+  // ID is saved on its own and the droid's options come back. No-op on
+  // other screens.
   void onDone();
 
   // Enter needs the current raw analog readings so the calibration
@@ -285,9 +290,9 @@ class MenuController {
   DroidOptionsRow selectedDroidOptionsRow() const {
     return static_cast<DroidOptionsRow>(droidOptionsRowIndex_);
   }
-  // True while the link key being typed is for a saved droid (its options
-  // screen), false while adding a new one.
-  bool editingLinkKey() const { return editingLinkKey_; }
+  // True while the name, PAN ID or link key being typed is for a saved
+  // droid (its options screen), false while adding a new one.
+  bool editingDroid() const { return editingDroid_; }
 
   // The currently-active droid's name, for the status screen — "(none)"
   // (see hasCurrentDroid()) until either a switch succeeds or
@@ -349,8 +354,15 @@ class MenuController {
   void enterCalibrationMenuItem(CalibrationMenuItem item);
   void enterTestsMenuItem(TestsMenuItem item);
   void confirmFactoryReset();
+  void startNameEntry(bool editing);
+  void finishNameEntry();
+  void startPanIdEntry(bool editing);
+  void finishPanIdEntry();
   void startLinkKeyEntry(bool editing);
   void finishLinkKeyEntry();
+  // Back from a text entry screen: editing returns to the droid's options,
+  // unchanged; adding drops the whole new droid.
+  void cancelTextEntry();
   // The text entry widget behind the screen being shown, or nullptr.
   TextEntryWidget *activeTextEntry();
   void onDroidOptionsEnter();
@@ -404,7 +416,7 @@ class MenuController {
                                 LinkKey::kMaxTextLength};
   bool encryptionChoiceOn_ = false;
   int droidOptionsRowIndex_ = 0;
-  bool editingLinkKey_ = false;
+  bool editingDroid_ = false;
   // Where Enter/Back go from the Switch Droid result screen: the main menu
   // after Switch Droid, the droid's options after applying an edit.
   MenuScreen switchResultReturn_ = MenuScreen::kMainMenu;

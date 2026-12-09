@@ -19,6 +19,10 @@ class TextEntryWidget {
   // across separate entry sessions instead of needing to reconstruct it.
   void reset(CharSet charSet, size_t maxLength = 20);
 
+  // Replaces the committed text, for editing a saved value: entry carries
+  // on from its end. Cut to maxLength; a null text clears it.
+  void setText(const char *text);
+
   // Cycles the current slot's highlight forward/backward through the
   // charset, wrapping at both ends. No-op once done().
   void scrollNext();

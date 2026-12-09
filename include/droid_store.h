@@ -40,6 +40,8 @@ class DroidStore {
 
   // Each returns false (no-op) if index is out of range. linkKey may be
   // null (clears it).
+  bool rename(size_t index, const char *name);
+  bool setPanId(size_t index, const char *panId);
   bool setEncrypted(size_t index, bool encrypted);
   bool setLinkKey(size_t index, const char *linkKey);
 
