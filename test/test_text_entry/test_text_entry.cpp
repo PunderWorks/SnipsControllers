@@ -169,6 +169,29 @@ void test_reset_reinitializes_in_place() {
   TEST_ASSERT_EQUAL_INT(2, widget.length());
 }
 
+
+void test_set_text_prefills_and_entry_carries_on() {
+  TextEntryWidget widget(TextEntryWidget::CharSet::kAlphanumeric, 16);
+  widget.setText("R2-D2");
+  TEST_ASSERT_EQUAL_STRING("R2-D2", widget.text());
+  TEST_ASSERT_EQUAL_INT(5, widget.length());
+  widget.backspace();
+  widget.scrollNext();  // space -> 'A'
+  widget.commitChar();
+  TEST_ASSERT_EQUAL_STRING("R2-DA", widget.text());
+}
+
+void test_set_text_is_cut_to_max_length_and_null_clears() {
+  TextEntryWidget widget(TextEntryWidget::CharSet::kHex, 4);
+  widget.setText("0123456789");
+  TEST_ASSERT_EQUAL_STRING("0123", widget.text());
+  widget.commitChar();  // full: refused
+  TEST_ASSERT_EQUAL_INT(4, widget.length());
+  widget.setText(nullptr);
+  TEST_ASSERT_EQUAL_STRING("", widget.text());
+  TEST_ASSERT_EQUAL_INT(0, widget.length());
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_starts_empty_and_not_done);
@@ -188,5 +211,7 @@ int main(int argc, char **argv) {
   RUN_TEST(test_can_still_finish_when_buffer_full);
   RUN_TEST(test_all_actions_are_noop_once_done);
   RUN_TEST(test_reset_reinitializes_in_place);
+  RUN_TEST(test_set_text_prefills_and_entry_carries_on);
+  RUN_TEST(test_set_text_is_cut_to_max_length_and_null_clears);
   return UNITY_END();
 }

@@ -34,6 +34,20 @@ bool DroidStore::add(const char *name, const char *panId, bool encrypted,
   return true;
 }
 
+bool DroidStore::rename(size_t index, const char *name) {
+  if (index >= count_) return false;
+  std::strncpy(entries_[index].name, name, DroidEntry::kMaxNameLength);
+  entries_[index].name[DroidEntry::kMaxNameLength] = '\0';
+  return true;
+}
+
+bool DroidStore::setPanId(size_t index, const char *panId) {
+  if (index >= count_) return false;
+  std::strncpy(entries_[index].panId, panId, DroidEntry::kMaxPanIdLength);
+  entries_[index].panId[DroidEntry::kMaxPanIdLength] = '\0';
+  return true;
+}
+
 bool DroidStore::setEncrypted(size_t index, bool encrypted) {
   if (index >= count_) return false;
   entries_[index].encrypted = encrypted;

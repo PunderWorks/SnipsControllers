@@ -28,6 +28,17 @@ void TextEntryWidget::reset(CharSet charSet, size_t maxLength) {
   done_ = false;
 }
 
+void TextEntryWidget::setText(const char *text) {
+  length_ = 0;
+  if (text != nullptr) {
+    while (length_ < maxLength_ && text[length_] != '\0') {
+      buffer_[length_] = text[length_];
+      ++length_;
+    }
+  }
+  buffer_[length_] = '\0';
+}
+
 void TextEntryWidget::scrollNext() {
   if (done_) return;
   cursor_ = (cursor_ + 1) % charsetLength_;

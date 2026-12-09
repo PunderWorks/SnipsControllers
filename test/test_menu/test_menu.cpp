@@ -893,6 +893,8 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
+  menu.onDown();  // space -> 'A' (an empty name is refused)
+  menu.onEnter(0, 0, 0);
   menu.onDone();  // finish name -> enter PAN ID
 
   menu.onDone();  // finish with nothing typed
@@ -1819,6 +1821,8 @@ void test_render_manage_droids_enter_pan_id() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
+  menu.onDown();          // space -> 'A' (an empty name is refused)
+  menu.onEnter(0, 0, 0);
   menu.onDone();          // finish name -> enter PAN ID
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Add Droid: PAN ID", screen.line(0));
@@ -2019,6 +2023,12 @@ void openFirstDroidOptions(MenuController *menu) {
   menu->onEnter(0, 0, 0);  // -> options
 }
 
+// Opens the first droid's options and moves down to `row`.
+void openFirstDroidOption(MenuController *menu, DroidOptionsRow row) {
+  openFirstDroidOptions(menu);
+  for (int i = 0; i < static_cast<int>(row); ++i) menu->onDown();
+}
+
 }  // namespace
 
 void test_add_droid_with_encryption_saves_key() {
@@ -2029,7 +2039,7 @@ void test_add_droid_with_encryption_saves_key() {
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
                    menu.currentScreen());
-  TEST_ASSERT_FALSE(menu.editingLinkKey());
+  TEST_ASSERT_FALSE(menu.editingDroid());
   typeKey(&menu, "R2D2");
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(1, menu.droidStore().count());
@@ -2167,6 +2177,7 @@ void test_stick_left_deletes_last_character_on_entry_screens() {
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName ==
                    menu.currentScreen());
 
+  menu.onEnter(0, 0, 0);  // ' ' (an empty name is refused)
   menu.onDone();          // -> PAN ID
   menu.onEnter(0, 0, 0);  // '0'
   menu.onDown();          // '0' -> '1'
@@ -2216,6 +2227,10 @@ void test_droid_options_rows_wrap() {
   MenuController menu;
   menu.setDroidStore(twoDroidStore());
   openFirstDroidOptions(&menu);
+  TEST_ASSERT_TRUE(DroidOptionsRow::kRename == menu.selectedDroidOptionsRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kPanId == menu.selectedDroidOptionsRow());
+  menu.onDown();
   TEST_ASSERT_TRUE(DroidOptionsRow::kEncryption ==
                    menu.selectedDroidOptionsRow());
   menu.onDown();
@@ -2223,8 +2238,9 @@ void test_droid_options_rows_wrap() {
   menu.onDown();
   TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
   menu.onDown();
-  TEST_ASSERT_TRUE(DroidOptionsRow::kEncryption ==
-                   menu.selectedDroidOptionsRow());
+  TEST_ASSERT_TRUE(DroidOptionsRow::kRename == menu.selectedDroidOptionsRow());
+  menu.onUp();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kDelete == menu.selectedDroidOptionsRow());
   menu.onBack();
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
 }
@@ -2232,11 +2248,11 @@ void test_droid_options_rows_wrap() {
 void test_turning_encryption_on_without_a_key_asks_for_one() {
   MenuController menu;
   menu.setDroidStore(twoDroidStore());
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kEncryption);
   menu.onEnter(0, 0, 0);  // Encryption: Off -> needs a key
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterLinkKey ==
                    menu.currentScreen());
-  TEST_ASSERT_TRUE(menu.editingLinkKey());
+  TEST_ASSERT_TRUE(menu.editingDroid());
   menu.onBack();  // cancel: back to options, still off
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
   TEST_ASSERT_FALSE(menu.droidStore().at(0).encrypted);
@@ -2255,7 +2271,7 @@ void test_encryption_toggle_keeps_the_key() {
   DroidStore store;
   store.add("R2-D2", "4133", true, "AB");
   menu.setDroidStore(store);
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kEncryption);
   menu.onEnter(0, 0, 0);  // On -> Off
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
   TEST_ASSERT_FALSE(menu.droidStore().at(0).encrypted);
@@ -2271,10 +2287,9 @@ void test_set_link_key_row_replaces_key_and_enables() {
   DroidStore store;
   store.add("R2-D2", "4133", false, "AB");
   menu.setDroidStore(store);
-  openFirstDroidOptions(&menu);
-  menu.onDown();          // -> Set link key
+  openFirstDroidOption(&menu, DroidOptionsRow::kLinkKey);
   menu.onEnter(0, 0, 0);
-  TEST_ASSERT_TRUE(menu.editingLinkKey());
+  TEST_ASSERT_TRUE(menu.editingDroid());
   typeKey(&menu, "12");
   TEST_ASSERT_EQUAL_STRING("3132", menu.droidStore().at(0).linkKey);
   TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
@@ -2288,7 +2303,7 @@ void test_editing_the_current_droid_applies_it_now() {
   store.add("R2-D2", "4133", false, "C0FFEE");
   menu.setDroidStore(store);
   menu.setCurrentDroidName("R2-D2");
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kEncryption);
   menu.onEnter(0, 0, 0);  // Off -> On
   TEST_ASSERT_TRUE(MenuScreen::kSwitchDroidResult == menu.currentScreen());
   TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
@@ -2315,7 +2330,7 @@ void test_editing_another_droid_does_not_touch_the_radio() {
   store.add("BB-8", "2222", false, nullptr);
   menu.setDroidStore(store);
   menu.setCurrentDroidName("BB-8");
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kEncryption);
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
   TEST_ASSERT_EQUAL_INT(0, transport.switchCount);
@@ -2434,21 +2449,45 @@ void test_render_droid_options() {
   openFirstDroidOptions(&menu);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("R2-D2", screen.line(0));
-  TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("  Set link key", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("  Delete", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("> Rename", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Encryption: On", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("  Set link key", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(5));  // Rename has no detail
+
+  menu.onDown();  // PAN ID: the saved value below
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> PAN ID", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("PAN: 4133", screen.line(5));
+
+  menu.onDown();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("Needs the same link", screen.line(5));
+
+  menu.onDown();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(4));
   // Readable, plus the hex to set the same key on the droid in XCTU.
   TEST_ASSERT_EQUAL_STRING("Key: R2D2", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("Hex: 52324432", screen.line(6));
   TEST_ASSERT_EQUAL_STRING("", screen.line(7));
 
+  menu.onDown();  // Delete scrolls the window down one row
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Delete", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(5));
+
   menu.onBack();
   menu.onDown();          // BB-8
   menu.onEnter(0, 0, 0);
-  menu.onDown();
+  for (int i = 0; i < static_cast<int>(DroidOptionsRow::kLinkKey); ++i) {
+    menu.onDown();
+  }
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("  Encryption: Off", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Encryption: Off", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(4));
   TEST_ASSERT_EQUAL_STRING("Key: not set", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("", screen.line(6));
 
@@ -2464,7 +2503,7 @@ void test_render_droid_options_full_length_key() {
   DroidStore store;
   store.add("R2-D2", "4133", true, "4142434445464748494A4B4C4D4E4F50");
   menu.setDroidStore(store);
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kLinkKey);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Key: ABCDEFGHIJKLMNOP", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("Hex: 4142434445464748", screen.line(6));
@@ -2479,10 +2518,217 @@ void test_render_droid_options_legacy_hex_key() {
   DroidStore store;
   store.add("R2-D2", "4133", true, "C0FFEE");
   menu.setDroidStore(store);
-  openFirstDroidOptions(&menu);
+  openFirstDroidOption(&menu, DroidOptionsRow::kLinkKey);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Key: (hex only)", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("Hex: C0FFEE", screen.line(6));
+}
+
+
+// ---- editing a saved droid (#170) -------------------------------------------
+
+namespace {
+// Types hex digits into the current PAN ID entry (which starts on '0' after
+// each commit), then finishes it.
+void typeHex(MenuController *menu, const char *text) {
+  const char *charset = "0123456789ABCDEF";
+  for (const char *c = text; *c; ++c) {
+    const int steps = static_cast<int>(std::strchr(charset, *c) - charset);
+    for (int i = 0; i < steps; ++i) menu->onDown();
+    menu->onEnter(0, 0, 0);
+  }
+  menu->onDone();
+}
+}  // namespace
+
+void test_rename_starts_from_the_saved_name() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.editingDroid());
+  TEST_ASSERT_EQUAL_STRING("R2-D2", menu.nameEntry().text());
+}
+
+void test_rename_saves_and_returns_to_options() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();  // "R2-D2" -> "R2-D"
+  typeKey(&menu, "X");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("R2-DX", menu.droidStore().at(0).name);
+  TEST_ASSERT_EQUAL_STRING("1111111111111111", menu.droidStore().at(0).panId);
+  TEST_ASSERT_EQUAL_INT(2, menu.droidStore().count());
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  // A name isn't a radio setting.
+  TEST_ASSERT_EQUAL_INT(0, transport.switchCount);
+}
+
+void test_renaming_the_current_droid_keeps_it_current() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  menu.setDroidStore(twoDroidStore());
+  menu.setCurrentDroidName("R2-D2");
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  for (int i = 0; i < 5; ++i) menu.onLeft();
+  typeKey(&menu, "ARTOO");
+  TEST_ASSERT_EQUAL_STRING("ARTOO", menu.currentDroidName());
+  TEST_ASSERT_TRUE(menu.hasCurrentDroid());
+  TEST_ASSERT_EQUAL_INT(0, transport.switchCount);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+}
+
+void test_renaming_another_droid_leaves_the_current_name() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  menu.setCurrentDroidName("BB-8");
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  typeKey(&menu, "X");
+  TEST_ASSERT_EQUAL_STRING("BB-8", menu.currentDroidName());
+}
+
+void test_rename_back_cancels_unchanged() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("R2-D2", menu.droidStore().at(0).name);
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+}
+
+void test_rename_to_empty_is_refused() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  for (int i = 0; i < 5; ++i) menu.onLeft();
+  menu.onDone();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("R2-D2", menu.droidStore().at(0).name);
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+}
+
+void test_add_droid_with_empty_name_is_refused() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);  // -> list
+  menu.onEnter(0, 0, 0);  // "+ Add New" -> name
+  menu.onDone();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterName == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.editingDroid());
+}
+
+void test_adding_after_an_edit_is_not_an_edit() {
+  MenuController menu;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  menu.onBack();  // options
+  menu.onBack();  // list
+  menu.onDown();
+  menu.onDown();  // "+ Add New"
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_FALSE(menu.editingDroid());
+  TEST_ASSERT_EQUAL_STRING("", menu.nameEntry().text());
+  menu.onBack();  // cancelling an add goes back to the list
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+}
+
+void test_edit_pan_id_starts_from_the_saved_value() {
+  MenuController menu;
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
+                   menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.editingDroid());
+  TEST_ASSERT_EQUAL_STRING("4133", menu.panIdEntry().text());
+}
+
+void test_edit_pan_id_of_another_droid_saves_without_the_radio() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "AB");
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();
+  typeHex(&menu, "4");
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("4134", menu.droidStore().at(0).panId);
+  // Everything else about the droid stays.
+  TEST_ASSERT_EQUAL_STRING("R2-D2", menu.droidStore().at(0).name);
+  TEST_ASSERT_TRUE(menu.droidStore().at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("AB", menu.droidStore().at(0).linkKey);
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  TEST_ASSERT_EQUAL_INT(0, transport.switchCount);
+}
+
+void test_edit_pan_id_of_the_current_droid_applies_it_now() {
+  MenuController menu;
+  FakeTransport transport;
+  menu.setXbeeTransport(&transport);
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  menu.setCurrentDroidName("R2-D2");
+  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  menu.onEnter(0, 0, 0);
+  menu.onLeft();
+  typeHex(&menu, "4");
+  TEST_ASSERT_TRUE(MenuScreen::kSwitchDroidResult == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, transport.switchCount);
+  TEST_ASSERT_EQUAL_STRING("0000000000004134", transport.lastPanId.c_str());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+}
+
+void test_edit_pan_id_to_empty_is_refused_and_back_cancels() {
+  MenuController menu;
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  menu.onEnter(0, 0, 0);
+  for (int i = 0; i < 4; ++i) menu.onLeft();
+  menu.onDone();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
+                   menu.currentScreen());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("4133", menu.droidStore().at(0).panId);
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+}
+
+void test_render_edit_titles() {
+  MenuController menu;
+  ScreenBuffer screen;
+  menu.setDroidStore(twoDroidStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kRename);
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Rename Droid", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("R2-D2[ ]", screen.line(1));
+  menu.onBack();
+  menu.onDown();  // PAN ID
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Edit PAN ID", screen.line(0));
 }
 
 int main(int argc, char **argv) {
@@ -2655,5 +2901,18 @@ int main(int argc, char **argv) {
   RUN_TEST(test_render_droid_options);
   RUN_TEST(test_render_droid_options_full_length_key);
   RUN_TEST(test_render_droid_options_legacy_hex_key);
+  RUN_TEST(test_rename_starts_from_the_saved_name);
+  RUN_TEST(test_rename_saves_and_returns_to_options);
+  RUN_TEST(test_renaming_the_current_droid_keeps_it_current);
+  RUN_TEST(test_renaming_another_droid_leaves_the_current_name);
+  RUN_TEST(test_rename_back_cancels_unchanged);
+  RUN_TEST(test_rename_to_empty_is_refused);
+  RUN_TEST(test_add_droid_with_empty_name_is_refused);
+  RUN_TEST(test_adding_after_an_edit_is_not_an_edit);
+  RUN_TEST(test_edit_pan_id_starts_from_the_saved_value);
+  RUN_TEST(test_edit_pan_id_of_another_droid_saves_without_the_radio);
+  RUN_TEST(test_edit_pan_id_of_the_current_droid_applies_it_now);
+  RUN_TEST(test_edit_pan_id_to_empty_is_refused_and_back_cancels);
+  RUN_TEST(test_render_edit_titles);
   return UNITY_END();
 }

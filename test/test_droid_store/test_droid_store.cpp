@@ -139,6 +139,35 @@ void test_remove_keeps_each_droids_encryption() {
   TEST_ASSERT_EQUAL_STRING("CC", store.at(1).linkKey);
 }
 
+
+void test_rename_and_set_pan_id_keep_the_rest() {
+  DroidStore store;
+  store.add("R2-D2", "4133", true, "AB");
+  TEST_ASSERT_TRUE(store.rename(0, "ARTOO"));
+  TEST_ASSERT_TRUE(store.setPanId(0, "4134"));
+  TEST_ASSERT_EQUAL_STRING("ARTOO", store.at(0).name);
+  TEST_ASSERT_EQUAL_STRING("4134", store.at(0).panId);
+  TEST_ASSERT_TRUE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("AB", store.at(0).linkKey);
+}
+
+void test_rename_and_set_pan_id_truncate() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  store.rename(0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+  store.setPanId(0, "0123456789ABCDEF0123");
+  TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOP", store.at(0).name);
+  TEST_ASSERT_EQUAL_STRING("0123456789ABCDEF", store.at(0).panId);
+}
+
+void test_rename_and_set_pan_id_out_of_range_are_noops() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_FALSE(store.rename(1, "X"));
+  TEST_ASSERT_FALSE(store.setPanId(1, "1"));
+  TEST_ASSERT_EQUAL_STRING("R2-D2", store.at(0).name);
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_starts_empty);
@@ -157,5 +186,8 @@ int main(int argc, char **argv) {
   RUN_TEST(test_set_encrypted_and_link_key);
   RUN_TEST(test_set_encryption_out_of_range_is_noop);
   RUN_TEST(test_remove_keeps_each_droids_encryption);
+  RUN_TEST(test_rename_and_set_pan_id_keep_the_rest);
+  RUN_TEST(test_rename_and_set_pan_id_truncate);
+  RUN_TEST(test_rename_and_set_pan_id_out_of_range_are_noops);
   return UNITY_END();
 }
