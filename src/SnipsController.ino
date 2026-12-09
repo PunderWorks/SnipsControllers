@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 
 #include <cstring>
 
@@ -13,7 +14,9 @@
 #include "calibration.h"
 #include "calibration_store.h"
 #include "display_layout_store.h"
+#include "droid_link.h"
 #include "droid_persistence.h"
+#include "espnow_link.h"
 #include "firmware_version.h"
 #include "frame_buffer.h"
 #include "icm42670p_registers.h"
@@ -36,9 +39,10 @@
 #include "shutdown_screen.h"
 #include "status_led.h"
 #include "status_screen.h"
-#include "xbee_control.h"
 #include "uplink_control_gate.h"
 #include "uplink_scheduler.h"
+#include "xbee_control.h"
+#include "xbee_droid_link.h"
 #include "xbee_status.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
@@ -59,11 +63,18 @@ BatteryLevelFilter batteryLevelFilter;
 CalibrationData calibrationData;
 MenuController menuController;
 XbeeControl xbeeControl;
+// The radios a droid can be reached over; only the active one is on (see
+// droid_link.h).
+XbeeDroidLink xbeeLink(&xbeeControl);
+EspNowLink espNowLink;
+DroidLinks droidLinks;
 StatusLayout statusLayout = StatusLayout::kStatusBars;
 StatusData statusData;
 SequenceBanner sequenceBanner;
 int signalDbm = 0;
 bool signalKnown = false;  // distinguishes "0dBm" from "never queried"
+// The link signalDbm came from: another link's reading means nothing.
+DroidLinkType signalLinkType = DroidLinkType::kXbee;
 Accelerometer accelerometer;
 GyroBias gyroBias;
 // The last uplink's gyro reading showed the controller being turned; counts
@@ -74,7 +85,6 @@ ActivityDetector activityDetector;
 PowerManager powerManager;
 PowerConfig powerConfig;
 PowerState previousPowerState;
-bool xbeeSleepRequested = false;
 // Bring-up logging, off after every boot; the `debug` serial command
 // toggles it: the once-a-second telemetry, button presses, activity,
 // power-state changes and each downlink packet. Saves, shutdowns and
@@ -84,6 +94,7 @@ LowBatteryMonitor lowBatteryMonitor;
 SerialCommandReader serialCommandReader;
 bool wasInLowBatteryCountdown = false;
 char deviceSerialLowBuf[9] = {};  // must outlive setup() — see its use below
+char deviceMacBuf[13] = {};       // likewise
 bool lastReportedPressed[Buttons::kCount] = {};
 unsigned long lastTelemetryLogMs = 0;
 constexpr unsigned long kTelemetryLogIntervalMs = 1000;
@@ -96,7 +107,7 @@ UplinkControlGate uplinkControlGate;
 unsigned uplinkStreamCount = 0;
 unsigned uplinkAnalogCount = 0;
 unsigned uplinkButtonCount = 0;
-// Motion Test's own IMU reads while the XBee sleeps, at the stream rate.
+// Motion Test's own IMU reads while the radio sleeps, at the stream rate.
 constexpr unsigned long kUplinkSendIntervalMs =
     UplinkScheduler::kStreamIntervalMs;
 unsigned long lastDownlinkMs = 0;  // 0 = never received one
@@ -107,7 +118,7 @@ MenuScreen previousMenuScreen = MenuScreen::kInactive;
 constexpr unsigned long kLiveScreenRefreshMs = 100;
 unsigned long lastLiveScreenRefreshMs = 0;
 ScreenBuffer lastMenuScreenShown;
-// Motion Test reads the IMU itself while the XBee sleeps (the uplink
+// Motion Test reads the IMU itself while the radio sleeps (the uplink
 // block, which normally reads it, doesn't run then).
 unsigned long lastMotionTestReadMs = 0;
 MainMenuItem previousMainMenuItem = MainMenuItem::kSwitchDroid;
@@ -180,8 +191,9 @@ bool oledOnFor(const PowerState &state) {
 
 // Applies a power state's OLED effects (see power_management.h) — called
 // only on change, not every tick.
-// The XBee's sleep follows the state too, but through setXbeeSleep() each
-// tick, since the low-battery countdown also controls it.
+// The radio's sleep follows the state too, but through
+// droidLinks.setAsleep() each tick, since the low-battery countdown also
+// controls it.
 void applyPowerState(const PowerState &state) {
   const bool oledShouldBeOn = oledOnFor(state);
   oledDisplay.setPowerOn(oledShouldBeOn);
@@ -209,16 +221,6 @@ bool readImuSample(ImuSample *out) {
   gyroBias.update(*out);
   gyroBias.remove(out);
   return true;
-}
-
-// Drives SLEEP_RQ only when the requested state changes. Takes effect
-// because ensureSleepyEndDeviceRole() sets SM=1 at boot (with the factory
-// SM=0 the module ignores this pin). Harmless with no XBee carrier fitted
-// (see PCB/v2.x/snips/GPIO_table.md's XBee carrier pads).
-void setXbeeSleep(bool asleep) {
-  if (asleep == xbeeSleepRequested) return;
-  xbeeSleepRequested = asleep;
-  digitalWrite(PinAssignment::kXbeeSleepRq, asleep ? HIGH : LOW);
 }
 
 // Light-sleep wake sources (see shouldLightSleep() in power_management.h):
@@ -281,10 +283,11 @@ void performGracefulShutdown(bool animate) {
     oledDisplay.render(frame);
   }
 
-  // Wake the XBee if it's asleep (XBee sleep stage, or the low-battery
+  // Wake the radio if it's asleep (radio sleep stage, or the low-battery
   // countdown), or the shutdown packets below never leave. The retry
-  // delays give it time to wake and poll its parent.
-  setXbeeSleep(false);
+  // delays give it time to wake (the XBee polls its parent).
+  droidLinks.setAsleep(false);
+  DroidLink *link = droidLinks.active();
 
   UplinkPacket shutdownPacket;
   shutdownPacket.flags = UplinkPacket::kFlagShuttingDown;
@@ -295,8 +298,8 @@ void performGracefulShutdown(bool animate) {
   constexpr int kShutdownRetries = 3;
   constexpr unsigned long kShutdownRetryDelayMs = 100;
   for (int i = 0; i < kShutdownRetries; ++i) {
-    if (length > 0) {
-      xbeeControl.sendPacket(buf, static_cast<uint16_t>(length));
+    if (length > 0 && link != nullptr) {
+      link->send(buf, static_cast<uint16_t>(length), /*reliable=*/true);
     }
     delay(kShutdownRetryDelayMs);
   }
@@ -385,7 +388,7 @@ void printXbeeStatus() {
                                                                  : "low (asleep)",
                 digitalRead(PinAssignment::kXbeeCts) == LOW ? "low (ready)"
                                                             : "high (not ready)",
-                xbeeSleepRequested ? "high" : "low");
+                xbeeLink.sleepRequested() ? "high" : "low");
   uint8_t ai = 0;
   uint8_t length = 0;
   // A full second, well past any AT reply, so a slow answer still shows.
@@ -396,7 +399,7 @@ void printXbeeStatus() {
                   "%s.\n",
                   reason[0] != '\0' ? reason : "unexpected reply length",
                   xbeeControl.present() ? "yes" : "no",
-                  xbeeSleepRequested ? "yes" : "no");
+                  xbeeLink.sleepRequested() ? "yes" : "no");
     return;
   }
   Serial.printf("XBee AI %02X: %s\n", ai, XbeeStatus::associationText(ai));
@@ -425,6 +428,42 @@ void handleSerialCommands() {
       while (true) {
       }
     }
+  }
+}
+
+// The droid in use at power-off, by the name saved when it changed, and
+// its radio back on. A controller updated from firmware that didn't save
+// the name works it out instead from the XBee's PAN ID, which the module
+// keeps in its own flash (see droid_persistence.h); no match (first boot,
+// or after a Factory Reset) leaves "(none)".
+void restoreCurrentDroid() {
+  const DroidStore &droidStore = menuController.droidStore();
+  char savedName[DroidEntry::kMaxNameLength + 1] = {};
+  if (DroidPersistence::loadCurrent(savedName, sizeof(savedName))) {
+    for (size_t i = 0; i < droidStore.count(); ++i) {
+      const DroidEntry &droid = droidStore.at(i);
+      if (std::strcmp(droid.name, savedName) != 0) continue;
+      menuController.setCurrentDroidName(droid.name);
+      menuController.consumeCurrentDroidChanged();  // already saved
+      const DroidSwitchResult result = droidLinks.resume(droid);
+      if (result != DroidSwitchResult::kSuccess) {
+        Serial.printf("Reconnecting to %s over %s failed (%d).\n", droid.name,
+                      droidLinkTypeName(droid.linkType),
+                      static_cast<int>(result));
+      }
+      return;
+    }
+  }
+
+  char currentPanId[17];
+  if (xbeeControl.queryPanId(currentPanId, sizeof(currentPanId))) {
+    size_t matchIndex;
+    if (droidStore.findByPanId(currentPanId, &matchIndex)) {
+      // Saved on the first loop(), so later boots take the path above.
+      menuController.setCurrentDroidName(droidStore.at(matchIndex).name);
+    }
+  } else {
+    Serial.println("XBee PAN ID query failed at boot.");
   }
 }
 
@@ -468,8 +507,8 @@ void setup() {
   rgbLed.begin();
   rgbLed.show(statusColor(statusLedFor(bootLed).state));
 
-  // 80 MHz instead of the default 240 MHz. Wi-Fi and Bluetooth are never
-  // started, and nothing here is compute-bound: the SPI, I2C, RMT and USB
+  // 80 MHz instead of the default 240 MHz, the lowest WiFi (ESP-NOW)
+  // runs at. Nothing here is compute-bound: the SPI, I2C, RMT and USB
   // peripherals run from the 80 MHz APB clock either way, so only the CPU
   // core slows down. 80 MHz is the lowest speed that keeps the APB at
   // 80 MHz (below it, peripheral clocks drop too).
@@ -594,23 +633,21 @@ void setup() {
       break;
   }
 
-  menuController.setXbeeTransport(&xbeeControl);
+  droidLinks.set(DroidLinkType::kXbee, &xbeeLink);
+  droidLinks.set(DroidLinkType::kEspNow, &espNowLink);
+  menuController.setDroidLinks(&droidLinks);
+  menuController.setScanner(DroidLinkType::kEspNow, &espNowLink);
 
-  // The XBee module remembers its own PAN ID across power cycles once
-  // XbeeControl::setPanId() commits one via "WR" — it never needs to be
-  // re-applied here. This just derives which saved droid (by name) that
-  // PAN ID corresponds to, for the status screen's droid name; no match
-  // (e.g. first boot, or after a Factory Reset clears the list) leaves
-  // the "(none)" default in place.
-  char currentPanId[17];
-  if (xbeeControl.queryPanId(currentPanId, sizeof(currentPanId))) {
-    const DroidStore &droidStore = menuController.droidStore();
-    size_t matchIndex;
-    if (droidStore.findByPanId(currentPanId, &matchIndex)) {
-      menuController.setCurrentDroidName(droidStore.at(matchIndex).name);
-    }
-  } else {
-    Serial.println("XBee PAN ID query failed at boot.");
+  restoreCurrentDroid();
+
+  // The STA MAC, which ESP-NOW sends from, read from eFuse without
+  // starting WiFi.
+  uint8_t mac[6];
+  if (esp_read_mac(mac, ESP_MAC_WIFI_STA) == ESP_OK) {
+    std::snprintf(deviceMacBuf, sizeof(deviceMacBuf),
+                  "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3],
+                  mac[4], mac[5]);
+    menuController.setDeviceMac(deviceMacBuf);
   }
 
   // The module's SL is fixed hardware, so querying it once at boot (for
@@ -812,6 +849,12 @@ void loop() {
     DroidPersistence::save(menuController.droidStore());
     Serial.println("Droid list saved.");
   }
+  if (menuController.consumeCurrentDroidChanged()) {
+    DroidPersistence::saveCurrent(menuController.currentDroidName());
+  }
+
+  // Moves a Find Droid scan along (a no-op otherwise).
+  espNowLink.update(now);
 
   // Only touch the display when something actually changed — a full
   // redraw every tick would be needless I2C traffic for static text.
@@ -938,15 +981,18 @@ void loop() {
   }
 
   const bool inLowBatteryCountdown = lowBatteryMonitor.isInShutdownCountdown();
-  setXbeeSleep(shouldXbeeSleep(currentPowerState, inLowBatteryCountdown));
+  droidLinks.setAsleep(
+      shouldXbeeSleep(currentPowerState, inLowBatteryCountdown));
+  const bool radioAsleep = droidLinks.asleep();
+  DroidLink *link = droidLinks.active();
   // The gyro feeds the uplink and the Motion Test screen, so it runs only
   // while uplinks go out or that screen is open (about 0.4 mA); with it
   // off the IMU is back in the low-power mode wake-on-motion was tuned in.
   const bool onMotionTest =
       menuController.currentScreen() == MenuScreen::kMotionTest;
-  accelerometer.setGyroEnabled(!xbeeSleepRequested || onMotionTest);
-  if (xbeeSleepRequested) imuMoving = false;
-  if (onMotionTest && xbeeSleepRequested &&
+  accelerometer.setGyroEnabled(!radioAsleep || onMotionTest);
+  if (radioAsleep) imuMoving = false;
+  if (onMotionTest && radioAsleep &&
       now - lastMotionTestReadMs >= kUplinkSendIntervalMs) {
     lastMotionTestReadMs = now;
     ImuSample imu;
@@ -960,9 +1006,9 @@ void loop() {
   // Uplink: what Amidala actually sees. The full state goes out every
   // 50 ms, and at once when a button, the trigger or the stick changes
   // (uplink_scheduler.h), so a press doesn't wait for the next tick.
-  // Nothing to send through while the XBee sleeps; Amidala sees the
+  // Nothing to send through while the radio sleeps; the droid sees the
   // controller go quiet, the same as if it were switched off.
-  if (!xbeeSleepRequested) {
+  if (!radioAsleep && link != nullptr) {
 
     const bool menuActive =
         menuController.currentScreen() != MenuScreen::kInactive;
@@ -1014,8 +1060,8 @@ void loop() {
         // The stream and analog changes go without ACKs or retries, so a
         // frame the radio can't deliver at once is dropped instead of
         // delaying the newer state behind it. Button changes are reliable.
-        xbeeControl.sendPacket(uplinkBuf, static_cast<uint16_t>(uplinkLength),
-                               UplinkScheduler::isReliable(uplinkSend));
+        link->send(uplinkBuf, static_cast<uint16_t>(uplinkLength),
+                   UplinkScheduler::isReliable(uplinkSend));
         uplinkScheduler.markSent(uplink, now);
         if (uplinkSend == UplinkSend::kStream) ++uplinkStreamCount;
         if (uplinkSend == UplinkSend::kAnalogChange) ++uplinkAnalogCount;
@@ -1029,8 +1075,8 @@ void loop() {
   // newer downlink updates them.
   uint8_t downlinkBuf[Packet::kDownlinkEncodedSize];
   uint16_t downlinkLength = 0;
-  if (xbeeControl.pollForPacket(downlinkBuf, sizeof(downlinkBuf),
-                                &downlinkLength)) {
+  if (link != nullptr &&
+      link->poll(downlinkBuf, sizeof(downlinkBuf), &downlinkLength)) {
     DownlinkPacket downlink;
     if (Packet::decodeDownlink(downlinkBuf, downlinkLength, &downlink)) {
       lastDownlinkMs = now;
@@ -1074,8 +1120,12 @@ void loop() {
   if (now - lastTelemetryLogMs >= kTelemetryLogIntervalMs) {
     lastTelemetryLogMs = now;
 
+    if (droidLinks.activeType() != signalLinkType) {
+      signalLinkType = droidLinks.activeType();
+      signalKnown = false;
+    }
     int rssiDbm = 0;
-    if (!xbeeSleepRequested && xbeeControl.queryLocalRssiDbm(&rssiDbm)) {
+    if (!radioAsleep && link != nullptr && link->signalDbm(&rssiDbm)) {
       signalDbm = rssiDbm;
       signalKnown = true;
     }
@@ -1113,7 +1163,8 @@ void loop() {
     // reliable ones (button changes) the radio's retries and failed
     // deliveries. Retries or failures here mean the radio link itself is
     // slow; none, with Amidala still lagging, puts the delay on its side.
-    const XbeeApi::UplinkStats uplinkStats = xbeeControl.takeUplinkStats();
+    const LinkStats uplinkStats =
+        link != nullptr ? link->takeStats() : LinkStats();
     const unsigned streamSent = uplinkStreamCount;
     const unsigned analogSent = uplinkAnalogCount;
     const unsigned buttonSent = uplinkButtonCount;
@@ -1182,8 +1233,8 @@ void loop() {
   if (inLowBatteryCountdown) {
     if (!wasInLowBatteryCountdown) {
       // Force the OLED on, at the user's full brightness, regardless of
-      // the current power state. The XBee is already asleep: see
-      // setXbeeSleep() above.
+      // the current power state. The radio is already asleep: see
+      // droidLinks.setAsleep() above.
       oledDisplay.setPowerOn(true);
       oledDisplay.setDrive(
           screenDriveFor(powerConfig.screenBrightnessPercent));

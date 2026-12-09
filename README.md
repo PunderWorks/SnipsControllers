@@ -46,7 +46,11 @@ droid, volume levels, etc.
 
 These controllers are designed to work with Xbee3 modules for long distance secure
 communication, but also, since they are powered by ESP32-S3-MINI-1U modules, they also
-support bluetooth and ESP-Now for connectivity. They will be able to swap between droids, as well.
+support ESP-NOW, with no XBee needed, and Bluetooth is planned. Each saved droid has its own
+connection type, and the controller can swap between droids.
+
+What goes over the air is documented in [`docs/wireless-protocol.md`](docs/wireless-protocol.md),
+for anyone writing a receiver.
 
 ## Batteries
 
@@ -68,6 +72,7 @@ This is yet to be determined since we're so early in the prototype stage, but th
 |---|---|
 | [`src/`](src) | ESP32-S3 firmware (PlatformIO) |
 | [`test/`](test) | Native unit tests (no hardware required) |
+| [`docs/`](docs) | The wireless protocol, for receivers |
 | [`PCB/`](PCB) | Stackup circuit design, KiCad layout, GPIO reference, and design notes |
 | [`scripts/`](scripts) | BOM/part-matching tooling |
 

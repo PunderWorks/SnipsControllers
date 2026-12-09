@@ -13,13 +13,16 @@ DroidStore load();
 
 void save(const DroidStore &store);
 
+// The name of the droid in use (MenuController::currentDroidName()), so
+// its link reconnects at boot. False if none was ever saved (a controller
+// updated from firmware that didn't save it).
+bool loadCurrent(char *outName, size_t capacity);
+void saveCurrent(const char *name);
+
 }  // namespace DroidPersistence
 
-// Note on the *currently selected* PAN ID (as opposed to the list above):
-// there's deliberately no persistence for it here. Once XbeeControl::
-// setPanId() commits a PAN ID via "WR", the XBee module remembers it in
-// its own flash across power cycles on its own — it never needs to be
-// re-applied at boot, and never changes except when a Switch Droid action
-// explicitly calls setPanId() again. SnipsController.ino derives the
-// display name for it at boot by querying the module's current PAN ID
-// (XbeeControl::queryPanId()) and matching it against the list above.
+// Before loadCurrent() existed, the droid in use was worked out at boot
+// from the XBee's PAN ID, which the module keeps in its own flash once
+// XbeeControl::setPanId() commits it with WR. SnipsController.ino still
+// falls back to that (XbeeControl::queryPanId() matched against the list)
+// when nothing was saved.

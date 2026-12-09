@@ -140,32 +140,86 @@ void test_remove_keeps_each_droids_encryption() {
 }
 
 
-void test_rename_and_set_pan_id_keep_the_rest() {
+void test_rename_and_set_xbee_keep_the_rest() {
   DroidStore store;
   store.add("R2-D2", "4133", true, "AB");
   TEST_ASSERT_TRUE(store.rename(0, "ARTOO"));
-  TEST_ASSERT_TRUE(store.setPanId(0, "4134"));
+  TEST_ASSERT_TRUE(store.setXbee(0, "4134"));
   TEST_ASSERT_EQUAL_STRING("ARTOO", store.at(0).name);
   TEST_ASSERT_EQUAL_STRING("4134", store.at(0).panId);
   TEST_ASSERT_TRUE(store.at(0).encrypted);
   TEST_ASSERT_EQUAL_STRING("AB", store.at(0).linkKey);
 }
 
-void test_rename_and_set_pan_id_truncate() {
+void test_rename_and_set_xbee_truncate() {
   DroidStore store;
   store.add("R2-D2", "4133");
   store.rename(0, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-  store.setPanId(0, "0123456789ABCDEF0123");
+  store.setXbee(0, "0123456789ABCDEF0123");
   TEST_ASSERT_EQUAL_STRING("ABCDEFGHIJKLMNOP", store.at(0).name);
   TEST_ASSERT_EQUAL_STRING("0123456789ABCDEF", store.at(0).panId);
 }
 
-void test_rename_and_set_pan_id_out_of_range_are_noops() {
+void test_rename_and_set_xbee_out_of_range_are_noops() {
   DroidStore store;
   store.add("R2-D2", "4133");
   TEST_ASSERT_FALSE(store.rename(1, "X"));
-  TEST_ASSERT_FALSE(store.setPanId(1, "1"));
+  TEST_ASSERT_FALSE(store.setXbee(1, "1"));
   TEST_ASSERT_EQUAL_STRING("R2-D2", store.at(0).name);
+}
+
+
+void test_add_entry_copies_every_field() {
+  DroidEntry entry;
+  std::strcpy(entry.name, "BB-8");
+  entry.linkType = DroidLinkType::kEspNow;
+  std::strcpy(entry.address, "AABBCCDDEEFF");
+  entry.channel = 11;
+  entry.encrypted = true;
+  std::strcpy(entry.linkKey, "AB");
+  DroidStore store;
+  TEST_ASSERT_TRUE(store.add(entry));
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == store.at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("BB-8", store.at(0).name);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", store.at(0).address);
+  TEST_ASSERT_EQUAL_UINT8(11, store.at(0).channel);
+  TEST_ASSERT_TRUE(store.at(0).encrypted);
+  TEST_ASSERT_EQUAL_STRING("AB", store.at(0).linkKey);
+}
+
+void test_add_entry_fails_past_capacity() {
+  DroidStore store;
+  DroidEntry entry;
+  for (size_t i = 0; i < DroidStore::kMaxDroids; ++i) store.add(entry);
+  TEST_ASSERT_FALSE(store.add(entry));
+}
+
+void test_add_defaults_to_xbee() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == store.at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("", store.at(0).address);
+}
+
+// Switching link type keeps the other type's settings for switching back.
+void test_set_link_keeps_the_other_links_settings() {
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  TEST_ASSERT_TRUE(store.setEspNow(0, "AABBCCDDEEFF", 6));
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == store.at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("4133", store.at(0).panId);
+  TEST_ASSERT_TRUE(store.setXbee(0, "4134"));
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == store.at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", store.at(0).address);
+  TEST_ASSERT_EQUAL_UINT8(6, store.at(0).channel);
+  TEST_ASSERT_FALSE(store.setEspNow(1, "AABBCCDDEEFF", 6));
+}
+
+void test_link_type_names() {
+  TEST_ASSERT_EQUAL_STRING("XBee", droidLinkTypeName(DroidLinkType::kXbee));
+  TEST_ASSERT_EQUAL_STRING("ESP-NOW",
+                           droidLinkTypeName(DroidLinkType::kEspNow));
+  TEST_ASSERT_EQUAL_STRING("?", droidLinkTypeName(DroidLinkType::kCount));
 }
 
 int main(int argc, char **argv) {
@@ -186,8 +240,13 @@ int main(int argc, char **argv) {
   RUN_TEST(test_set_encrypted_and_link_key);
   RUN_TEST(test_set_encryption_out_of_range_is_noop);
   RUN_TEST(test_remove_keeps_each_droids_encryption);
-  RUN_TEST(test_rename_and_set_pan_id_keep_the_rest);
-  RUN_TEST(test_rename_and_set_pan_id_truncate);
-  RUN_TEST(test_rename_and_set_pan_id_out_of_range_are_noops);
+  RUN_TEST(test_rename_and_set_xbee_keep_the_rest);
+  RUN_TEST(test_rename_and_set_xbee_truncate);
+  RUN_TEST(test_rename_and_set_xbee_out_of_range_are_noops);
+  RUN_TEST(test_add_entry_copies_every_field);
+  RUN_TEST(test_add_entry_fails_past_capacity);
+  RUN_TEST(test_add_defaults_to_xbee);
+  RUN_TEST(test_set_link_keeps_the_other_links_settings);
+  RUN_TEST(test_link_type_names);
   return UNITY_END();
 }

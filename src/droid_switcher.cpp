@@ -33,3 +33,10 @@ DroidSwitchResult DroidSwitcher::switchTo(const DroidEntry &droid,
   }
   return DroidSwitchResult::kSuccess;
 }
+
+void DroidSwitcher::forget(XbeeTransport *transport) {
+  if (transport == nullptr) return;
+  transport->leaveNetwork();
+  transport->setEncryption(false, nullptr);
+  transport->setPanId("0000000000000000");
+}

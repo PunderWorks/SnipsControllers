@@ -10,12 +10,6 @@
 #include "link_key.h"
 
 namespace {
-// A 64-bit all-zero PAN ID — Digi's convention for "unconfigured," used
-// by Factory Reset to make sure the radio doesn't quietly stay
-// associated with whatever droid it was last on. See
-// MenuController::confirmFactoryReset().
-constexpr const char *kClearedPanId = "0000000000000000";
-
 // currentDroidName() before any droid is chosen, and after Factory Reset.
 constexpr const char *kNoDroidName = "(none)";
 
@@ -104,7 +98,8 @@ MenuScreen parentMenuScreen(MenuScreen screen) {
 bool isLiveMenuScreen(MenuScreen screen) {
   return screen == MenuScreen::kStickTest ||
          screen == MenuScreen::kTriggerTest ||
-         screen == MenuScreen::kMotionTest;
+         screen == MenuScreen::kMotionTest ||
+         screen == MenuScreen::kManageDroidsScan;
 }
 
 MainMenuItem MenuController::selectedMainMenuItem() const {
@@ -114,6 +109,34 @@ MainMenuItem MenuController::selectedMainMenuItem() const {
 void MenuController::setCurrentDroidName(const char *name) {
   std::strncpy(currentDroidName_, name, sizeof(currentDroidName_) - 1);
   currentDroidName_[sizeof(currentDroidName_) - 1] = '\0';
+  currentDroidChanged_ = true;
+}
+
+bool MenuController::consumeCurrentDroidChanged() {
+  if (!currentDroidChanged_) return false;
+  currentDroidChanged_ = false;
+  return true;
+}
+
+void MenuController::setScanner(DroidLinkType type, DroidScanner *scanner) {
+  const int index = static_cast<int>(type);
+  if (index >= 0 && index < static_cast<int>(DroidLinkType::kCount)) {
+    scanners_[index] = scanner;
+  }
+}
+
+const DroidScanner *MenuController::scanner() const {
+  return scanners_[static_cast<int>(pendingDroid_.linkType)];
+}
+
+DroidScanner *MenuController::activeScanner() {
+  return scanners_[static_cast<int>(pendingDroid_.linkType)];
+}
+
+bool MenuController::linkPresent(DroidLinkType type) const {
+  if (links_ == nullptr) return true;
+  const DroidLink *link = links_->get(type);
+  return link == nullptr || link->present();
 }
 
 bool MenuController::hasCurrentDroid() const {
@@ -190,6 +213,16 @@ void MenuController::onUp() {
     case MenuScreen::kManageDroidsEnterEncryption:
       encryptionChoiceOn_ = !encryptionChoiceOn_;
       break;
+    case MenuScreen::kManageDroidsChooseLink:
+      linkChoiceIndex_ = wrapIndex(linkChoiceIndex_ - 1,
+                                   static_cast<int>(DroidLinkType::kCount));
+      break;
+    case MenuScreen::kManageDroidsScan:
+      if (scanner() != nullptr && scanner()->results().count() > 0) {
+        scanIndex_ = wrapIndex(
+            scanIndex_ - 1, static_cast<int>(scanner()->results().count()));
+      }
+      break;
     case MenuScreen::kManageDroidsOptions:
       droidOptionsRowIndex_ = wrapIndex(
           droidOptionsRowIndex_ - 1, static_cast<int>(DroidOptionsRow::kCount));
@@ -260,6 +293,16 @@ void MenuController::onDown() {
       break;
     case MenuScreen::kManageDroidsEnterEncryption:
       encryptionChoiceOn_ = !encryptionChoiceOn_;
+      break;
+    case MenuScreen::kManageDroidsChooseLink:
+      linkChoiceIndex_ = wrapIndex(linkChoiceIndex_ + 1,
+                                   static_cast<int>(DroidLinkType::kCount));
+      break;
+    case MenuScreen::kManageDroidsScan:
+      if (scanner() != nullptr && scanner()->results().count() > 0) {
+        scanIndex_ = wrapIndex(
+            scanIndex_ + 1, static_cast<int>(scanner()->results().count()));
+      }
       break;
     case MenuScreen::kManageDroidsOptions:
       droidOptionsRowIndex_ = wrapIndex(
@@ -379,9 +422,11 @@ void MenuController::onBack() {
     // to anyone who hadn't already cleared what they'd typed. Stick left
     // deletes a character instead.
     case MenuScreen::kManageDroidsEnterName:
+    case MenuScreen::kManageDroidsChooseLink:
     case MenuScreen::kManageDroidsEnterPanId:
+    case MenuScreen::kManageDroidsScan:
     case MenuScreen::kManageDroidsEnterLinkKey:
-      cancelTextEntry();
+      cancelDroidStep();
       break;
     case MenuScreen::kCalibrateStick:
       stickFlow_ = StickCalibrationFlow();
@@ -507,20 +552,11 @@ void MenuController::confirmFactoryReset() {
   droidStore_ = DroidStore();
   droidStoreChanged_ = true;
   // A factory reset should genuinely disconnect from whatever droid
-  // this controller was last on — leaving it silently still joined
-  // post-reset would be confusing. Clears the PAN ID to a neutral,
-  // unconfigured value and forces an immediate leave — deliberately
-  // no rejoinNetwork() call after, unlike a normal Switch Droid: it
-  // should sit disconnected until the user explicitly picks a new
-  // droid, not auto-associate with whatever it can find. Everything
-  // else about the radio (SL, etc.) is untouched.
-  // Encryption goes back to the module's default (off) too; the PAN ID
-  // write's WR commits both.
-  if (xbeeTransport_ != nullptr) {
-    xbeeTransport_->leaveNetwork();
-    xbeeTransport_->setEncryption(false, nullptr);
-    xbeeTransport_->setPanId(kClearedPanId);
-  }
+  // this controller was last on: every radio forgets its droid (the XBee
+  // leaves and clears its PAN ID and encryption, see
+  // DroidSwitcher::forget()) and sits disconnected until a droid is
+  // picked, rather than joining whatever it can find.
+  if (links_ != nullptr) links_->forgetAll();
   setCurrentDroidName(kNoDroidName);
 }
 
@@ -542,7 +578,9 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
         const DroidEntry &target = droidStore_.at(droidListIndex_);
-        lastSwitchResult_ = DroidSwitcher::switchTo(target, xbeeTransport_);
+        lastSwitchResult_ = links_ != nullptr
+                                ? links_->switchTo(target)
+                                : DroidSwitchResult::kNoTransport;
         if (lastSwitchResult_ == DroidSwitchResult::kSuccess) {
           setCurrentDroidName(target.name);
         }
@@ -577,11 +615,16 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       if (encryptionChoiceOn_) {
         startLinkKeyEntry(/*editing=*/false);
       } else {
-        droidStore_.add(nameEntry_.text(), panIdEntry_.text());
-        droidStoreChanged_ = true;
-        droidListIndex_ = 0;
-        screen_ = MenuScreen::kManageDroidsList;
+        addPendingDroid(/*encrypted=*/false, nullptr);
       }
+      break;
+
+    case MenuScreen::kManageDroidsChooseLink:
+      chooseLink();
+      break;
+
+    case MenuScreen::kManageDroidsScan:
+      pickScanResult();
       break;
 
     case MenuScreen::kManageDroidsEnterLinkKey:
@@ -719,7 +762,10 @@ void MenuController::finishNameEntry() {
   if (nameEntry_.length() == 0) return;
   nameEntry_.finish();
   if (!editingDroid_) {
-    startPanIdEntry(/*editing=*/false);
+    pendingDroid_ = DroidEntry();
+    std::strncpy(pendingDroid_.name, nameEntry_.text(),
+                 DroidEntry::kMaxNameLength);
+    startLinkChoice(/*editing=*/false);
     return;
   }
   const bool renamingCurrent =
@@ -732,6 +778,31 @@ void MenuController::finishNameEntry() {
   screen_ = MenuScreen::kManageDroidsOptions;
 }
 
+// Starts on the droid's current link when editing, on the XBee when
+// adding.
+void MenuController::startLinkChoice(bool editing) {
+  editingDroid_ = editing;
+  linkChoiceIndex_ =
+      editing ? static_cast<int>(droidStore_.at(droidListIndex_).linkType) : 0;
+  screen_ = MenuScreen::kManageDroidsChooseLink;
+}
+
+// Each link type asks for its own address next. Nothing is saved until
+// that's done, so Back there still leaves the droid as it was.
+void MenuController::chooseLink() {
+  pendingDroid_.linkType = selectedLinkType();
+  switch (pendingDroid_.linkType) {
+    case DroidLinkType::kXbee:
+      startPanIdEntry(editingDroid_);
+      break;
+    case DroidLinkType::kEspNow:
+      startScan(editingDroid_);
+      break;
+    case DroidLinkType::kCount:
+      break;
+  }
+}
+
 void MenuController::startPanIdEntry(bool editing) {
   editingDroid_ = editing;
   panIdEntry_.reset(TextEntryWidget::CharSet::kHex,
@@ -740,21 +811,69 @@ void MenuController::startPanIdEntry(bool editing) {
   screen_ = MenuScreen::kManageDroidsEnterPanId;
 }
 
+void MenuController::startScan(bool editing) {
+  editingDroid_ = editing;
+  pendingDroid_.linkType = DroidLinkType::kEspNow;
+  scanIndex_ = 0;
+  if (DroidScanner *scanner = activeScanner()) scanner->startScan();
+  screen_ = MenuScreen::kManageDroidsScan;
+}
+
+// Enter on Find Droid: the highlighted droid, or with nothing found once
+// the scan is over, a fresh scan. Picking stops the scan; adding moves on
+// to encryption, editing saves the new address (and link type) at once.
+void MenuController::pickScanResult() {
+  DroidScanner *scanner = activeScanner();
+  if (scanner == nullptr) return;
+  const ScanResults &results = scanner->results();
+  if (results.count() == 0) {
+    if (!scanner->scanning()) startScan(editingDroid_);
+    return;
+  }
+  const ScanResult &picked = results.at(static_cast<size_t>(scanIndex_));
+  scanner->stopScan();
+  if (editingDroid_) {
+    droidStore_.setEspNow(droidListIndex_, picked.address, picked.channel);
+    finishDroidEdit();
+    return;
+  }
+  std::strncpy(pendingDroid_.address, picked.address,
+               DroidEntry::kMaxAddressLength);
+  pendingDroid_.channel = picked.channel;
+  encryptionChoiceOn_ = false;
+  screen_ = MenuScreen::kManageDroidsEnterEncryption;
+}
+
+void MenuController::addPendingDroid(bool encrypted, const char *linkKey) {
+  pendingDroid_.encrypted = encrypted;
+  std::strncpy(pendingDroid_.linkKey, linkKey != nullptr ? linkKey : "",
+               DroidEntry::kMaxLinkKeyLength);
+  droidStore_.add(pendingDroid_);
+  droidStoreChanged_ = true;
+  droidListIndex_ = 0;
+  screen_ = MenuScreen::kManageDroidsList;
+}
+
 // An empty PAN ID would pad out to all zeros — the "unconfigured" value
 // Factory Reset uses — so entry stays open instead.
 void MenuController::finishPanIdEntry() {
   if (panIdEntry_.length() == 0) return;
   panIdEntry_.finish();
   if (editingDroid_) {
-    droidStore_.setPanId(droidListIndex_, panIdEntry_.text());
+    droidStore_.setXbee(droidListIndex_, panIdEntry_.text());
     finishDroidEdit();
     return;
   }
+  std::strncpy(pendingDroid_.panId, panIdEntry_.text(),
+               DroidEntry::kMaxPanIdLength);
   encryptionChoiceOn_ = false;
   screen_ = MenuScreen::kManageDroidsEnterEncryption;
 }
 
-void MenuController::cancelTextEntry() {
+void MenuController::cancelDroidStep() {
+  if (screen_ == MenuScreen::kManageDroidsScan) {
+    if (DroidScanner *scanner = activeScanner()) scanner->stopScan();
+  }
   screen_ = editingDroid_ ? MenuScreen::kManageDroidsOptions
                           : MenuScreen::kManageDroidsList;
 }
@@ -785,10 +904,7 @@ void MenuController::finishLinkKeyEntry() {
     droidStore_.setEncrypted(droidListIndex_, true);
     finishDroidEdit();
   } else {
-    droidStore_.add(nameEntry_.text(), panIdEntry_.text(), true, hex);
-    droidStoreChanged_ = true;
-    droidListIndex_ = 0;
-    screen_ = MenuScreen::kManageDroidsList;
+    addPendingDroid(/*encrypted=*/true, hex);
   }
 }
 
@@ -798,8 +914,15 @@ void MenuController::onDroidOptionsEnter() {
     case DroidOptionsRow::kRename:
       startNameEntry(/*editing=*/true);
       break;
-    case DroidOptionsRow::kPanId:
-      startPanIdEntry(/*editing=*/true);
+    case DroidOptionsRow::kConnection:
+      startLinkChoice(/*editing=*/true);
+      break;
+    case DroidOptionsRow::kAddress:
+      if (droid.linkType == DroidLinkType::kEspNow) {
+        startScan(/*editing=*/true);
+      } else {
+        startPanIdEntry(/*editing=*/true);
+      }
       break;
     case DroidOptionsRow::kEncryption:
       if (droid.encrypted) {
@@ -831,7 +954,8 @@ void MenuController::finishDroidEdit() {
   droidStoreChanged_ = true;
   const DroidEntry &droid = droidStore_.at(droidListIndex_);
   if (hasCurrentDroid() && std::strcmp(droid.name, currentDroidName_) == 0) {
-    lastSwitchResult_ = DroidSwitcher::switchTo(droid, xbeeTransport_);
+    lastSwitchResult_ = links_ != nullptr ? links_->switchTo(droid)
+                                          : DroidSwitchResult::kNoTransport;
     switchResultReturn_ = MenuScreen::kManageDroidsOptions;
     screen_ = MenuScreen::kSwitchDroidResult;
   } else {
@@ -1019,7 +1143,9 @@ const char *switchResultText(DroidSwitchResult result) {
     case DroidSwitchResult::kSetEncryptionFailed: return "Set key failed";
     case DroidSwitchResult::kSetPanFailed: return "Set PAN failed";
     case DroidSwitchResult::kRejoinFailed: return "Rejoin failed";
-    case DroidSwitchResult::kNoTransport: return "No XBee link";
+    case DroidSwitchResult::kNoTransport: return "Radio not fitted";
+    case DroidSwitchResult::kInvalidAddress: return "Invalid address";
+    case DroidSwitchResult::kRadioFailed: return "Radio failed";
     default: return "Unknown";
   }
 }
@@ -1028,7 +1154,13 @@ const char *droidOptionsRowLabel(const DroidEntry &droid, DroidOptionsRow row,
                                  char *buf, size_t capacity) {
   switch (row) {
     case DroidOptionsRow::kRename: return "Rename";
-    case DroidOptionsRow::kPanId: return "PAN ID";
+    case DroidOptionsRow::kConnection:
+      std::snprintf(buf, capacity, "Connection: %s",
+                    droidLinkTypeName(droid.linkType));
+      return buf;
+    case DroidOptionsRow::kAddress:
+      return droid.linkType == DroidLinkType::kEspNow ? "Find droid"
+                                                      : "PAN ID";
     case DroidOptionsRow::kEncryption:
       std::snprintf(buf, capacity, "Encryption: %s",
                     droid.encrypted ? "On" : "Off");
@@ -1045,10 +1177,19 @@ void renderDroidOptionDetail(const DroidEntry &droid, DroidOptionsRow row,
                              ScreenBuffer *screen) {
   char line[ScreenBuffer::kMaxLineLength + 1];
   switch (row) {
-    case DroidOptionsRow::kPanId:
-      // Up to 16 digits: "PAN: " plus 16 fills a line.
-      std::snprintf(line, sizeof(line), "PAN: %s", droid.panId);
-      screen->setLine(5, line);
+    case DroidOptionsRow::kConnection:
+    case DroidOptionsRow::kAddress:
+      if (droid.linkType == DroidLinkType::kEspNow) {
+        std::snprintf(line, sizeof(line), "MAC: %s", droid.address);
+        screen->setLine(5, line);
+        std::snprintf(line, sizeof(line), "Channel: %u",
+                      static_cast<unsigned>(droid.channel));
+        screen->setLine(6, line);
+      } else {
+        // Up to 16 digits: "PAN: " plus 16 fills a line.
+        std::snprintf(line, sizeof(line), "PAN: %s", droid.panId);
+        screen->setLine(5, line);
+      }
       break;
     case DroidOptionsRow::kEncryption:
       screen->setLine(5, "Needs the same link");
@@ -1083,6 +1224,64 @@ void renderDroidOptionDetail(const DroidEntry &droid, DroidOptionsRow row,
     case DroidOptionsRow::kCount:
       break;
   }
+}
+
+// One line per link type, the highlighted one marked, and a note when its
+// radio isn't fitted (it can still be saved, for a carrier fitted later).
+void renderLinkChoice(const MenuController &menu, ScreenBuffer *screen) {
+  screen->setLine(0, menu.editingDroid() ? "Connection"
+                                         : "Add Droid: Connect");
+  char line[ScreenBuffer::kMaxLineLength + 1];
+  for (int i = 0; i < static_cast<int>(DroidLinkType::kCount); ++i) {
+    const auto type = static_cast<DroidLinkType>(i);
+    std::snprintf(line, sizeof(line), "%s%s",
+                  type == menu.selectedLinkType() ? "> " : "  ",
+                  droidLinkTypeName(type));
+    screen->setLine(1 + i, line);
+  }
+  if (!menu.linkPresent(menu.selectedLinkType())) {
+    screen->setLine(5, "Not fitted on this");
+    screen->setLine(6, "controller");
+  }
+  screen->setLine(7, "Click: choose");
+}
+
+// Find Droid: what the scan has found so far, five at a time, each with
+// its WiFi channel. A droid that answered without a name shows its MAC.
+void renderScan(const MenuController &menu, ScreenBuffer *screen) {
+  screen->setLine(0, "Find Droid");
+  const DroidScanner *scanner = menu.scanner();
+  const size_t count = scanner != nullptr ? scanner->results().count() : 0;
+  const bool scanning = scanner != nullptr && scanner->scanning();
+  char line[ScreenBuffer::kMaxLineLength + 1];
+  if (scanning) {
+    screen->setLine(1, "Scanning...");
+  } else if (count == 0) {
+    screen->setLine(1, "No droids found");
+    screen->setLine(3, "Droid on and in");
+    screen->setLine(4, "range?");
+    screen->setLine(7, "Click: scan again");
+    return;
+  } else {
+    std::snprintf(line, sizeof(line), "Found %u", static_cast<unsigned>(count));
+    screen->setLine(1, line);
+  }
+  constexpr int kVisibleRows = 5;
+  const int selected = menu.selectedScanIndex();
+  int windowStart = selected - (kVisibleRows - 1);
+  if (windowStart < 0) windowStart = 0;
+  for (int row = 0; row < kVisibleRows; ++row) {
+    const size_t i = static_cast<size_t>(windowStart + row);
+    if (i >= count) break;
+    const ScanResult &result = scanner->results().at(i);
+    // "> " + 13 + " ch" + 2 digits fits a line.
+    std::snprintf(line, sizeof(line), "%s%.13s ch%u",
+                  static_cast<int>(i) == selected ? "> " : "  ",
+                  result.name[0] != '\0' ? result.name : result.address,
+                  static_cast<unsigned>(result.channel));
+    screen->setLine(2 + row, line);
+  }
+  if (count > 0) screen->setLine(7, "Click: pick");
 }
 
 // The droid's name, then its rows in a window of four (lines 1-4) that
@@ -1238,6 +1437,14 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       renderTextEntryLine(menu.nameEntry(), screen, 1);
       renderTextEntryHints(screen, 2);
       screen->setLine(6, "Back: cancel");
+      break;
+
+    case MenuScreen::kManageDroidsChooseLink:
+      renderLinkChoice(menu, screen);
+      break;
+
+    case MenuScreen::kManageDroidsScan:
+      renderScan(menu, screen);
       break;
 
     case MenuScreen::kManageDroidsEnterPanId:
@@ -1425,8 +1632,11 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       char line[ScreenBuffer::kMaxLineLength + 1];
       std::snprintf(line, sizeof(line), "XBee SL: %s", menu.deviceSerialLow());
       screen->setLine(1, line);
-      std::snprintf(line, sizeof(line), "FW: %s", Firmware::kVersion);
+      // What an ESP-NOW receiver lists to accept this controller.
+      std::snprintf(line, sizeof(line), "MAC: %s", menu.deviceMac());
       screen->setLine(2, line);
+      std::snprintf(line, sizeof(line), "FW: %s", Firmware::kVersion);
+      screen->setLine(3, line);
       break;
     }
 

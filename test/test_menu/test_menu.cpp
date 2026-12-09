@@ -96,6 +96,35 @@ class FakeTransport : public XbeeTransport {
   }
 };
 
+// The XBee as a DroidLink over FakeTransport, the way XbeeDroidLink is
+// over XbeeControl.
+class TransportLink : public DroidLink {
+ public:
+  explicit TransportLink(XbeeTransport *transport) : transport_(transport) {}
+  DroidSwitchResult connect(const DroidEntry &droid) override {
+    return DroidSwitcher::switchTo(droid, transport_);
+  }
+  void setEnabled(bool enabled) override { this->enabled = enabled; }
+  void forget() override { DroidSwitcher::forget(transport_); }
+  void send(const uint8_t *, uint16_t, bool) override {}
+  bool poll(uint8_t *, uint16_t, uint16_t *) override { return false; }
+  bool signalDbm(int *) override { return false; }
+
+  bool enabled = true;
+
+ private:
+  XbeeTransport *transport_;
+};
+
+// A menu's radios with only the XBee registered.
+struct XbeeRig {
+  explicit XbeeRig(XbeeTransport *transport) : link(transport) {
+    links.set(DroidLinkType::kXbee, &link);
+  }
+  TransportLink link;
+  DroidLinks links;
+};
+
 }  // namespace
 
 // ---- open combo -----------------------------------------------------------
@@ -252,7 +281,8 @@ void test_factory_reset_confirmed_via_enter() {
 void test_factory_reset_disconnects_the_radio() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   confirmFactoryResetFromMenu(&menu);
 
   TEST_ASSERT_TRUE(transport.leaveCalled);
@@ -274,7 +304,8 @@ void test_factory_reset_confirm_starts_on_cancel() {
 void test_factory_reset_enter_on_cancel_does_not_reset() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kFactoryReset);
   menu.onEnter(0, 0, 0);  // -> confirm screen, Cancel selected
@@ -792,7 +823,8 @@ void test_switch_droid_list_up_wraps_and_back_returns_to_main_menu() {
 void test_switch_droid_succeeds_with_transport_set() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
   menu.onEnter(0, 0, 0);  // -> kSwitchDroidList
@@ -814,7 +846,8 @@ void test_manage_droids_add_flow_creates_entry() {
 
   menu.onDown();          // space -> 'A'
   menu.onEnter(0, 0, 0);  // commit 'A'
-  menu.onDone();  // finish name -> PAN ID entry
+  menu.onDone();  // finish name -> connection
+  menu.onEnter(0, 0, 0);  // XBee -> PAN ID entry
 
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
                     menu.currentScreen());
@@ -876,7 +909,8 @@ void test_manage_droids_pan_id_back_cancels_even_with_text_entered() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);  // -> kManageDroidsList
   menu.onEnter(0, 0, 0);  // -> enter name
-  menu.onDone();  // finish name -> enter PAN ID
+  menu.onDone();  // finish name -> connection
+  menu.onEnter(0, 0, 0);  // XBee -> enter PAN ID
 
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);  // commit '1'
@@ -895,7 +929,8 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
   menu.onEnter(0, 0, 0);  // -> enter name
   menu.onDown();  // space -> 'A' (an empty name is refused)
   menu.onEnter(0, 0, 0);
-  menu.onDone();  // finish name -> enter PAN ID
+  menu.onDone();  // finish name -> connection
+  menu.onEnter(0, 0, 0);  // XBee -> enter PAN ID
 
   menu.onDone();  // finish with nothing typed
 
@@ -917,7 +952,8 @@ void test_manage_droids_empty_pan_id_is_not_saved() {
 void test_switch_droid_pads_short_saved_pan_id() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133");
   menu.setDroidStore(store);
@@ -931,7 +967,8 @@ void test_switch_droid_pads_short_saved_pan_id() {
 void test_switch_droid_with_invalid_saved_pan_id_shows_invalid_pan_id() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("Bad", "ZZ");
   menu.setDroidStore(store);
@@ -1383,7 +1420,8 @@ void test_current_droid_name_defaults_to_none() {
 void test_current_droid_name_set_on_successful_switch() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
   menu.onEnter(0, 0, 0);  // -> kSwitchDroidList
@@ -1569,9 +1607,10 @@ void test_render_device_info() {
   // The semver from firmware_version.h. The native build never defines
   // FIRMWARE_DIRTY (scripts/firmware_version.py only runs for esp32s3), so
   // there's no "-dev" suffix here.
+  TEST_ASSERT_EQUAL_STRING("MAC: (unknown)", screen.line(2));
   const std::string expected = std::string("FW: ") + FIRMWARE_SEMVER;
-  TEST_ASSERT_EQUAL_STRING(expected.c_str(), screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING(expected.c_str(), screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(4));
 }
 
 void test_device_serial_low_defaults_then_reflects_what_was_set() {
@@ -1769,7 +1808,7 @@ void test_render_switch_droid_result() {
   menu.onEnter(0, 0, 0);  // -> kSwitchDroidList
   menu.onEnter(0, 0, 0);  // select R2-D2, attempt switch
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("No XBee link", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Radio not fitted", screen.line(1));
 }
 
 void test_render_manage_droids_list_shows_add_new() {
@@ -1823,7 +1862,8 @@ void test_render_manage_droids_enter_pan_id() {
   menu.onEnter(0, 0, 0);  // -> enter name
   menu.onDown();          // space -> 'A' (an empty name is refused)
   menu.onEnter(0, 0, 0);
-  menu.onDone();          // finish name -> enter PAN ID
+  menu.onDone();          // finish name -> connection
+  menu.onEnter(0, 0, 0);  // XBee -> enter PAN ID
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Add Droid: PAN ID", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("[0]", screen.line(1));
@@ -1838,7 +1878,8 @@ void test_render_switch_droid_result_variants() {
   MenuController menu;
   ScreenBuffer screen;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
   menu.onEnter(0, 0, 0);  // -> kSwitchDroidList
@@ -1998,7 +2039,8 @@ void addDroidUpToEncryption(MenuController *menu) {
   menu->onEnter(0, 0, 0);  // "+ Add New" -> name
   menu->onDown();          // space -> 'A'
   menu->onEnter(0, 0, 0);
-  menu->onDone();          // -> PAN ID
+  menu->onDone();          // -> connection
+  menu->onEnter(0, 0, 0);  // XBee -> PAN ID
   menu->onDown();          // '0' -> '1'
   menu->onEnter(0, 0, 0);
   menu->onDone();          // -> encryption choice
@@ -2118,7 +2160,8 @@ void test_add_droid_name_with_dash() {
   selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
   menu.onEnter(0, 0, 0);    // -> list
   menu.onEnter(0, 0, 0);    // "+ Add New" -> name
-  typeKey(&menu, "R2-D2");  // finishes the name -> PAN ID
+  typeKey(&menu, "R2-D2");  // finishes the name -> connection
+  menu.onEnter(0, 0, 0);    // XBee -> PAN ID
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
                    menu.currentScreen());
   menu.onDown();            // '0' -> '1'
@@ -2178,7 +2221,8 @@ void test_stick_left_deletes_last_character_on_entry_screens() {
                    menu.currentScreen());
 
   menu.onEnter(0, 0, 0);  // ' ' (an empty name is refused)
-  menu.onDone();          // -> PAN ID
+  menu.onDone();          // -> connection
+  menu.onEnter(0, 0, 0);  // XBee -> PAN ID
   menu.onEnter(0, 0, 0);  // '0'
   menu.onDown();          // '0' -> '1'
   menu.onEnter(0, 0, 0);
@@ -2229,7 +2273,10 @@ void test_droid_options_rows_wrap() {
   openFirstDroidOptions(&menu);
   TEST_ASSERT_TRUE(DroidOptionsRow::kRename == menu.selectedDroidOptionsRow());
   menu.onDown();
-  TEST_ASSERT_TRUE(DroidOptionsRow::kPanId == menu.selectedDroidOptionsRow());
+  TEST_ASSERT_TRUE(DroidOptionsRow::kConnection ==
+                   menu.selectedDroidOptionsRow());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidOptionsRow::kAddress == menu.selectedDroidOptionsRow());
   menu.onDown();
   TEST_ASSERT_TRUE(DroidOptionsRow::kEncryption ==
                    menu.selectedDroidOptionsRow());
@@ -2298,7 +2345,8 @@ void test_set_link_key_row_replaces_key_and_enables() {
 void test_editing_the_current_droid_applies_it_now() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133", false, "C0FFEE");
   menu.setDroidStore(store);
@@ -2324,7 +2372,8 @@ void test_editing_the_current_droid_applies_it_now() {
 void test_editing_another_droid_does_not_touch_the_radio() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133", false, "AB");
   store.add("BB-8", "2222", false, nullptr);
@@ -2339,7 +2388,8 @@ void test_editing_another_droid_does_not_touch_the_radio() {
 void test_switch_droid_result_still_returns_to_main_menu() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
   menu.onEnter(0, 0, 0);
@@ -2351,7 +2401,8 @@ void test_switch_droid_result_still_returns_to_main_menu() {
 void test_switch_to_encrypted_droid_sends_key() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133", true, "AB");
   menu.setDroidStore(store);
@@ -2367,7 +2418,8 @@ void test_switch_result_texts_for_encryption_failures() {
   MenuController menu;
   ScreenBuffer screen;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("NoKey", "4133", true, "");
   store.add("R2-D2", "4133", true, "AB");
@@ -2390,7 +2442,8 @@ void test_switch_result_texts_for_encryption_failures() {
 void test_factory_reset_turns_encryption_off() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   transport.lastEncrypted = true;
   confirmFactoryResetFromMenu(&menu);
   TEST_ASSERT_TRUE(transport.encryptionCalled);
@@ -2450,30 +2503,36 @@ void test_render_droid_options() {
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("R2-D2", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("> Rename", screen.line(1));
-  TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(2));
-  TEST_ASSERT_EQUAL_STRING("  Encryption: On", screen.line(3));
-  TEST_ASSERT_EQUAL_STRING("  Set link key", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("  Connection: XBee", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("  Encryption: On", screen.line(4));
   TEST_ASSERT_EQUAL_STRING("", screen.line(5));  // Rename has no detail
+
+  menu.onDown();  // Connection: the XBee's address below
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Connection: XBee", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("PAN: 4133", screen.line(5));
 
   menu.onDown();  // PAN ID: the saved value below
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("> PAN ID", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("> PAN ID", screen.line(3));
   TEST_ASSERT_EQUAL_STRING("PAN: 4133", screen.line(5));
 
   menu.onDown();
   renderMenuScreen(menu, &screen);
-  TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("> Encryption: On", screen.line(4));
   TEST_ASSERT_EQUAL_STRING("Needs the same link", screen.line(5));
 
-  menu.onDown();
+  menu.onDown();  // the window scrolls with the selection
   renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("  Connection: XBee", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("> Set link key", screen.line(4));
   // Readable, plus the hex to set the same key on the droid in XCTU.
   TEST_ASSERT_EQUAL_STRING("Key: R2D2", screen.line(5));
   TEST_ASSERT_EQUAL_STRING("Hex: 52324432", screen.line(6));
   TEST_ASSERT_EQUAL_STRING("", screen.line(7));
 
-  menu.onDown();  // Delete scrolls the window down one row
+  menu.onDown();
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("  PAN ID", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("> Delete", screen.line(4));
@@ -2554,7 +2613,8 @@ void test_rename_starts_from_the_saved_name() {
 void test_rename_saves_and_returns_to_options() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   openFirstDroidOption(&menu, DroidOptionsRow::kRename);
   menu.onEnter(0, 0, 0);
@@ -2572,7 +2632,8 @@ void test_rename_saves_and_returns_to_options() {
 void test_renaming_the_current_droid_keeps_it_current() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   menu.setDroidStore(twoDroidStore());
   menu.setCurrentDroidName("R2-D2");
   openFirstDroidOption(&menu, DroidOptionsRow::kRename);
@@ -2650,7 +2711,7 @@ void test_edit_pan_id_starts_from_the_saved_value() {
   DroidStore store;
   store.add("R2-D2", "4133");
   menu.setDroidStore(store);
-  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
                    menu.currentScreen());
@@ -2661,11 +2722,12 @@ void test_edit_pan_id_starts_from_the_saved_value() {
 void test_edit_pan_id_of_another_droid_saves_without_the_radio() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133", true, "AB");
   menu.setDroidStore(store);
-  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
   menu.onEnter(0, 0, 0);
   menu.onLeft();
   typeHex(&menu, "4");
@@ -2682,12 +2744,13 @@ void test_edit_pan_id_of_another_droid_saves_without_the_radio() {
 void test_edit_pan_id_of_the_current_droid_applies_it_now() {
   MenuController menu;
   FakeTransport transport;
-  menu.setXbeeTransport(&transport);
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
   DroidStore store;
   store.add("R2-D2", "4133");
   menu.setDroidStore(store);
   menu.setCurrentDroidName("R2-D2");
-  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
   menu.onEnter(0, 0, 0);
   menu.onLeft();
   typeHex(&menu, "4");
@@ -2703,7 +2766,7 @@ void test_edit_pan_id_to_empty_is_refused_and_back_cancels() {
   DroidStore store;
   store.add("R2-D2", "4133");
   menu.setDroidStore(store);
-  openFirstDroidOption(&menu, DroidOptionsRow::kPanId);
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
   menu.onEnter(0, 0, 0);
   for (int i = 0; i < 4; ++i) menu.onLeft();
   menu.onDone();
@@ -2725,10 +2788,535 @@ void test_render_edit_titles() {
   TEST_ASSERT_EQUAL_STRING("Rename Droid", screen.line(0));
   TEST_ASSERT_EQUAL_STRING("R2-D2[ ]", screen.line(1));
   menu.onBack();
+  menu.onDown();  // Connection
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Connection", screen.line(0));
+  menu.onBack();
   menu.onDown();  // PAN ID
   menu.onEnter(0, 0, 0);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Edit PAN ID", screen.line(0));
+}
+
+
+// ---- ESP-NOW droids (#164) and changing a droid's connection (#170) --------
+
+namespace {
+
+class FakeScanner : public DroidScanner {
+ public:
+  void startScan() override {
+    ++startCount;
+    found.clear();
+    isScanning = true;
+  }
+  void stopScan() override {
+    ++stopCount;
+    isScanning = false;
+  }
+  bool scanning() const override { return isScanning; }
+  const ScanResults &results() const override { return found; }
+
+  int startCount = 0;
+  int stopCount = 0;
+  bool isScanning = false;
+  ScanResults found;
+};
+
+class FakeEspNowLink : public DroidLink {
+ public:
+  DroidSwitchResult connect(const DroidEntry &droid) override {
+    ++connectCount;
+    lastDroid = droid;
+    return DroidSwitchResult::kSuccess;
+  }
+  void setEnabled(bool enabled) override { this->enabled = enabled; }
+  void forget() override { forgotten = true; }
+  void send(const uint8_t *, uint16_t, bool) override {}
+  bool poll(uint8_t *, uint16_t, uint16_t *) override { return false; }
+  bool signalDbm(int *) override { return false; }
+
+  int connectCount = 0;
+  bool enabled = false;
+  bool forgotten = false;
+  DroidEntry lastDroid;
+};
+
+// The XBee and ESP-NOW links, and ESP-NOW's scanner, wired into a menu.
+struct TwoLinkRig {
+  explicit TwoLinkRig(MenuController *menu) : xbee(&transport) {
+    links.set(DroidLinkType::kXbee, &xbee);
+    links.set(DroidLinkType::kEspNow, &espNow);
+    menu->setDroidLinks(&links);
+    menu->setScanner(DroidLinkType::kEspNow, &scanner);
+  }
+  FakeTransport transport;
+  TransportLink xbee;
+  FakeEspNowLink espNow;
+  FakeScanner scanner;
+  DroidLinks links;
+};
+
+// Manage Droids -> + Add New, name "B", then ESP-NOW on the connection
+// choice, which starts the scan.
+void addEspNowDroidUpToScan(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kManageDroids);
+  menu->onEnter(0, 0, 0);  // -> list
+  menu->onEnter(0, 0, 0);  // "+ Add New" -> name
+  menu->onDown();          // space -> 'A'
+  menu->onDown();          // 'A' -> 'B'
+  menu->onEnter(0, 0, 0);
+  menu->onDone();          // -> connection
+  menu->onDown();          // XBee -> ESP-NOW
+  menu->onEnter(0, 0, 0);  // -> Find Droid
+}
+
+DroidStore espNowStore() {
+  DroidStore store;
+  DroidEntry entry;
+  std::strcpy(entry.name, "BB-8");
+  entry.linkType = DroidLinkType::kEspNow;
+  std::strcpy(entry.address, "AABBCCDDEEFF");
+  entry.channel = 6;
+  std::strcpy(entry.panId, "4133");
+  store.add(entry);
+  return store;
+}
+
+}  // namespace
+
+void test_add_espnow_droid_through_a_scan() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.startCount);
+  rig.scanner.found.add("R2-D2", "111111111111", 1);
+  rig.scanner.found.add("BB-8", "AABBCCDDEEFF", 6);
+  menu.onDown();          // -> BB-8
+  menu.onEnter(0, 0, 0);  // pick -> encryption
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.stopCount);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterEncryption ==
+                   menu.currentScreen());
+  menu.onEnter(0, 0, 0);  // Off -> saved
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  const DroidEntry &droid = menu.droidStore().at(0);
+  TEST_ASSERT_EQUAL_STRING("B", droid.name);  // typed, not the scan's name
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == droid.linkType);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", droid.address);
+  TEST_ASSERT_EQUAL_UINT8(6, droid.channel);
+  TEST_ASSERT_FALSE(droid.encrypted);
+  // Adding doesn't switch to it.
+  TEST_ASSERT_EQUAL_INT(0, rig.espNow.connectCount);
+}
+
+void test_add_espnow_droid_with_encryption() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  rig.scanner.found.add("BB-8", "AABBCCDDEEFF", 6);
+  menu.onEnter(0, 0, 0);  // pick
+  menu.onDown();          // Off -> On
+  menu.onEnter(0, 0, 0);  // -> key
+  typeKey(&menu, "AB");
+  const DroidEntry &droid = menu.droidStore().at(0);
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == droid.linkType);
+  TEST_ASSERT_TRUE(droid.encrypted);
+  TEST_ASSERT_EQUAL_STRING("4142", droid.linkKey);
+}
+
+void test_back_from_scan_cancels_the_add_and_stops_it() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.stopCount);
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+}
+
+void test_back_from_connection_choice_cancels_the_add() {
+  MenuController menu;
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  menu.onDone();  // -> connection
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsChooseLink ==
+                   menu.currentScreen());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(0, menu.droidStore().count());
+}
+
+void test_connection_choice_wraps() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  menu.onBack();
+  menu.onEnter(0, 0, 0);  // "+ Add New" again (list index stayed on it)
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  menu.onDone();
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.selectedLinkType());
+  menu.onUp();
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == menu.selectedLinkType());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.selectedLinkType());
+}
+
+void test_enter_while_scanning_with_nothing_found_waits() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  menu.onEnter(0, 0, 0);  // still scanning, nothing to pick
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.startCount);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  menu.onUp();  // nothing to move over
+  menu.onDown();
+  TEST_ASSERT_EQUAL_INT(0, menu.selectedScanIndex());
+  rig.scanner.isScanning = false;  // done, still nothing
+  menu.onEnter(0, 0, 0);           // scan again
+  TEST_ASSERT_EQUAL_INT(2, rig.scanner.startCount);
+}
+
+void test_scan_selection_wraps_over_results() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  rig.scanner.found.add("A", "111111111111", 1);
+  rig.scanner.found.add("B", "222222222222", 2);
+  menu.onUp();
+  TEST_ASSERT_EQUAL_INT(1, menu.selectedScanIndex());
+  menu.onDown();
+  TEST_ASSERT_EQUAL_INT(0, menu.selectedScanIndex());
+}
+
+void test_scan_without_a_scanner_finds_nothing() {
+  MenuController menu;
+  ScreenBuffer screen;
+  addEspNowDroidUpToScan(&menu);
+  TEST_ASSERT_NULL(menu.scanner());
+  menu.onEnter(0, 0, 0);
+  menu.onUp();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("No droids found", screen.line(1));
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsList == menu.currentScreen());
+}
+
+void test_scan_screen_is_live() {
+  TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kManageDroidsScan));
+  TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kManageDroidsChooseLink));
+}
+
+void test_connection_choice_starts_on_the_droids_link() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  menu.setDroidStore(espNowStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsChooseLink ==
+                   menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.editingDroid());
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == menu.selectedLinkType());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+}
+
+// The droid in use moving from the XBee to ESP-NOW switches radios at once.
+void test_changing_the_current_droid_to_espnow_switches_radios() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  menu.setCurrentDroidName("R2-D2");
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  menu.onEnter(0, 0, 0);  // -> connection choice, on XBee
+  menu.onDown();          // -> ESP-NOW
+  menu.onEnter(0, 0, 0);  // -> Find Droid
+  rig.scanner.found.add("R2", "AABBCCDDEEFF", 11);
+  menu.onEnter(0, 0, 0);  // pick: saved and applied
+  TEST_ASSERT_TRUE(MenuScreen::kSwitchDroidResult == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == rig.links.activeType());
+  TEST_ASSERT_EQUAL_INT(1, rig.espNow.connectCount);
+  TEST_ASSERT_TRUE(rig.espNow.enabled);
+  TEST_ASSERT_FALSE(rig.xbee.enabled);
+  const DroidEntry &droid = menu.droidStore().at(0);
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == droid.linkType);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", droid.address);
+  TEST_ASSERT_EQUAL_UINT8(11, droid.channel);
+  TEST_ASSERT_EQUAL_STRING("4133", droid.panId);  // kept for switching back
+  TEST_ASSERT_TRUE(menu.consumeDroidStoreChanged());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+}
+
+void test_backing_out_of_a_connection_change_keeps_the_droid() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  DroidStore store;
+  store.add("R2-D2", "4133");
+  menu.setDroidStore(store);
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);  // scanning
+  rig.scanner.found.add("R2", "AABBCCDDEEFF", 11);
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.droidStore().at(0).linkType);
+  TEST_ASSERT_FALSE(menu.consumeDroidStoreChanged());
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.stopCount);
+}
+
+void test_changing_an_espnow_droid_to_xbee_asks_for_the_pan_id() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  menu.setDroidStore(espNowStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  menu.onEnter(0, 0, 0);  // on ESP-NOW
+  menu.onUp();            // -> XBee
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsEnterPanId ==
+                   menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("4133", menu.panIdEntry().text());  // kept
+  menu.onDone();
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == menu.droidStore().at(0).linkType);
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", menu.droidStore().at(0).address);
+}
+
+void test_find_droid_row_scans_again_for_an_espnow_droid() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  menu.setDroidStore(espNowStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kAddress);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsScan == menu.currentScreen());
+  TEST_ASSERT_EQUAL_INT(1, rig.scanner.startCount);
+  rig.scanner.found.add("BB-8", "AABBCCDDEE00", 3);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kManageDroidsOptions == menu.currentScreen());
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEE00", menu.droidStore().at(0).address);
+  TEST_ASSERT_EQUAL_UINT8(3, menu.droidStore().at(0).channel);
+  TEST_ASSERT_EQUAL_INT(0, rig.espNow.connectCount);  // not in use
+}
+
+void test_switch_to_an_espnow_droid() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  menu.setDroidStore(espNowStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(DroidSwitchResult::kSuccess == menu.lastSwitchResult());
+  TEST_ASSERT_EQUAL_STRING("BB-8", menu.currentDroidName());
+  TEST_ASSERT_TRUE(DroidLinkType::kEspNow == rig.links.activeType());
+  TEST_ASSERT_EQUAL_STRING("AABBCCDDEEFF", rig.espNow.lastDroid.address);
+}
+
+void test_switch_to_an_espnow_droid_without_that_link() {
+  MenuController menu;
+  FakeTransport transport;
+  XbeeRig rig(&transport);
+  menu.setDroidLinks(&rig.links);
+  menu.setDroidStore(espNowStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(DroidSwitchResult::kNoTransport ==
+                   menu.lastSwitchResult());
+  TEST_ASSERT_TRUE(menu.linkPresent(DroidLinkType::kEspNow));  // unknown
+}
+
+void test_current_droid_changes_are_reported_once() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  TEST_ASSERT_FALSE(menu.consumeCurrentDroidChanged());
+  menu.setDroidStore(espNowStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(menu.consumeCurrentDroidChanged());
+  TEST_ASSERT_FALSE(menu.consumeCurrentDroidChanged());
+  menu.toggle();
+  confirmFactoryResetFromMenu(&menu);
+  TEST_ASSERT_TRUE(menu.consumeCurrentDroidChanged());
+  TEST_ASSERT_FALSE(menu.hasCurrentDroid());
+}
+
+void test_factory_reset_forgets_every_link() {
+  MenuController menu;
+  TwoLinkRig rig(&menu);
+  menu.setDroidStore(espNowStore());
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);  // on ESP-NOW
+  menu.toggle();
+  confirmFactoryResetFromMenu(&menu);
+  TEST_ASSERT_TRUE(rig.espNow.forgotten);
+  TEST_ASSERT_TRUE(rig.transport.leaveCalled);
+  TEST_ASSERT_TRUE(DroidLinkType::kXbee == rig.links.activeType());
+  TEST_ASSERT_FALSE(rig.espNow.enabled);
+}
+
+void test_render_connection_choice() {
+  MenuController menu;
+  ScreenBuffer screen;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  menu.onBack();  // list, on "+ Add New"
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  menu.onDone();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Add Droid: Connect", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("> XBee", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("  ESP-NOW", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Click: choose", screen.line(7));
+}
+
+namespace {
+class AbsentLink : public FakeEspNowLink {
+ public:
+  bool present() const override { return false; }
+};
+}  // namespace
+
+// No XBee carrier: still choosable (for one fitted later), with a note.
+void test_render_connection_choice_without_an_xbee() {
+  MenuController menu;
+  ScreenBuffer screen;
+  AbsentLink xbee;
+  DroidLinks links;
+  links.set(DroidLinkType::kXbee, &xbee);
+  menu.setDroidLinks(&links);
+  TEST_ASSERT_FALSE(menu.linkPresent(DroidLinkType::kXbee));
+  selectMainMenuItem(&menu, MainMenuItem::kManageDroids);
+  menu.onEnter(0, 0, 0);
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  menu.onEnter(0, 0, 0);
+  menu.onDone();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Not fitted on this", screen.line(5));
+  menu.onDown();  // ESP-NOW is there
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("", screen.line(5));
+}
+
+void test_render_scan_screen() {
+  MenuController menu;
+  ScreenBuffer screen;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Find Droid", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("Scanning...", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("", screen.line(7));
+
+  rig.scanner.found.add("R2-D2", "111111111111", 6);
+  rig.scanner.found.add("", "AABBCCDDEEFF", 13);  // answered without a name
+  rig.scanner.found.add("ABCDEFGHIJKLMNOP", "222222222222", 1);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> R2-D2 ch6", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  AABBCCDDEEFF ch13", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("  ABCDEFGHIJKLM ch1", screen.line(4));
+  TEST_ASSERT_EQUAL_STRING("Click: pick", screen.line(7));
+
+  rig.scanner.isScanning = false;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Found 3", screen.line(1));
+
+  rig.scanner.found.clear();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("No droids found", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Click: scan again", screen.line(7));
+}
+
+// Five results show at a time; the list scrolls with the selection.
+void test_render_scan_screen_scrolls() {
+  MenuController menu;
+  ScreenBuffer screen;
+  TwoLinkRig rig(&menu);
+  addEspNowDroidUpToScan(&menu);
+  const char *addresses[] = {"000000000001", "000000000002", "000000000003",
+                             "000000000004", "000000000005", "000000000006"};
+  const char *names[] = {"A", "B", "C", "D", "E", "F"};
+  for (int i = 0; i < 6; ++i) rig.scanner.found.add(names[i], addresses[i], 1);
+  menu.onUp();  // wraps to F
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("  B ch1", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("> F ch1", screen.line(6));
+}
+
+void test_render_espnow_droid_options() {
+  MenuController menu;
+  ScreenBuffer screen;
+  menu.setDroidStore(espNowStore());
+  openFirstDroidOption(&menu, DroidOptionsRow::kConnection);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Connection: ESP-NOW", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Find droid", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("MAC: AABBCCDDEEFF", screen.line(5));
+  TEST_ASSERT_EQUAL_STRING("Channel: 6", screen.line(6));
+  menu.onDown();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Find droid", screen.line(3));
+  TEST_ASSERT_EQUAL_STRING("MAC: AABBCCDDEEFF", screen.line(5));
+}
+
+void test_switch_result_texts_for_espnow() {
+  MenuController menu;
+  ScreenBuffer screen;
+  TwoLinkRig rig(&menu);
+  DroidStore store = espNowStore();
+  DroidEntry bad;
+  std::strcpy(bad.name, "BAD");
+  bad.linkType = DroidLinkType::kEspNow;
+  store.add(bad);
+  menu.setDroidStore(store);
+  selectMainMenuItem(&menu, MainMenuItem::kSwitchDroid);
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  // The real link checks the address; the fake accepts anything, so check
+  // the text through a link that refuses.
+  class Refusing : public FakeEspNowLink {
+   public:
+    DroidSwitchResult result = DroidSwitchResult::kInvalidAddress;
+    DroidSwitchResult connect(const DroidEntry &) override { return result; }
+  } refusing;
+  rig.links.set(DroidLinkType::kEspNow, &refusing);
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Invalid address", screen.line(1));
+  menu.onEnter(0, 0, 0);  // back to the main menu
+  menu.onEnter(0, 0, 0);  // Switch Droid again
+  refusing.result = DroidSwitchResult::kRadioFailed;
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Radio failed", screen.line(1));
+}
+
+void test_render_device_info_mac() {
+  MenuController menu;
+  ScreenBuffer screen;
+  menu.setDeviceMac("240AC4000001");
+  selectMainMenuItem(&menu, MainMenuItem::kDeviceInfo);
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("MAC: 240AC4000001", screen.line(2));
 }
 
 int main(int argc, char **argv) {
@@ -2914,5 +3502,30 @@ int main(int argc, char **argv) {
   RUN_TEST(test_edit_pan_id_of_the_current_droid_applies_it_now);
   RUN_TEST(test_edit_pan_id_to_empty_is_refused_and_back_cancels);
   RUN_TEST(test_render_edit_titles);
+  RUN_TEST(test_add_espnow_droid_through_a_scan);
+  RUN_TEST(test_add_espnow_droid_with_encryption);
+  RUN_TEST(test_back_from_scan_cancels_the_add_and_stops_it);
+  RUN_TEST(test_back_from_connection_choice_cancels_the_add);
+  RUN_TEST(test_connection_choice_wraps);
+  RUN_TEST(test_enter_while_scanning_with_nothing_found_waits);
+  RUN_TEST(test_scan_selection_wraps_over_results);
+  RUN_TEST(test_scan_without_a_scanner_finds_nothing);
+  RUN_TEST(test_scan_screen_is_live);
+  RUN_TEST(test_connection_choice_starts_on_the_droids_link);
+  RUN_TEST(test_changing_the_current_droid_to_espnow_switches_radios);
+  RUN_TEST(test_backing_out_of_a_connection_change_keeps_the_droid);
+  RUN_TEST(test_changing_an_espnow_droid_to_xbee_asks_for_the_pan_id);
+  RUN_TEST(test_find_droid_row_scans_again_for_an_espnow_droid);
+  RUN_TEST(test_switch_to_an_espnow_droid);
+  RUN_TEST(test_switch_to_an_espnow_droid_without_that_link);
+  RUN_TEST(test_current_droid_changes_are_reported_once);
+  RUN_TEST(test_factory_reset_forgets_every_link);
+  RUN_TEST(test_render_connection_choice);
+  RUN_TEST(test_render_connection_choice_without_an_xbee);
+  RUN_TEST(test_render_scan_screen);
+  RUN_TEST(test_render_scan_screen_scrolls);
+  RUN_TEST(test_render_espnow_droid_options);
+  RUN_TEST(test_switch_result_texts_for_espnow);
+  RUN_TEST(test_render_device_info_mac);
   return UNITY_END();
 }

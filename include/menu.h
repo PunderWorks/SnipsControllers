@@ -6,6 +6,8 @@
 #include "screen.h"
 #include "status_screen.h"
 #include "text_entry.h"
+#include "droid_link.h"
+#include "droid_scan.h"
 #include "droid_switcher.h"
 #include "input_test_screens.h"
 #include "motion_test.h"
@@ -26,7 +28,11 @@ enum class MenuScreen {
   kSwitchDroidResult,
   kManageDroidsList,
   kManageDroidsEnterName,
+  // How the droid is reached (DroidLinkType), then its address: a PAN ID
+  // for the XBee, a scan (kManageDroidsScan) for ESP-NOW.
+  kManageDroidsChooseLink,
   kManageDroidsEnterPanId,
+  kManageDroidsScan,
   kManageDroidsEnterEncryption,
   kManageDroidsEnterLinkKey,
   kManageDroidsOptions,
@@ -96,7 +102,8 @@ enum class FactoryResetChoice {
 // droid). Up/Down select a row, Enter acts on it.
 enum class DroidOptionsRow {
   kRename = 0,      // edit the name, starting from the current one
-  kPanId,           // edit the PAN ID, starting from the current one
+  kConnection,      // pick the link type, then its address
+  kAddress,         // XBee: edit the PAN ID; ESP-NOW: scan again
   kEncryption,      // toggles; turning on with no key asks for one first
   kLinkKey,         // type a new key (also turns encryption on)
   kDelete,
@@ -173,12 +180,12 @@ class MenuController {
   void onRight();
 
   // Finishes the text entry screen being shown (Macro1 — see
-  // SnipsController.ino): the droid name moves on to the PAN ID, the PAN
-  // ID to the encryption choice, and the link key is saved (entry starts
-  // over if it's empty). An empty name or PAN ID is refused: entry stays
-  // open. While editing a saved droid (editingDroid()), the name or PAN
-  // ID is saved on its own and the droid's options come back. No-op on
-  // other screens.
+  // SnipsController.ino): the droid name moves on to the connection
+  // choice, the PAN ID to the encryption choice, and the link key is
+  // saved (entry starts over if it's empty). An empty name or PAN ID is
+  // refused: entry stays open. While editing a saved droid
+  // (editingDroid()), the name or PAN ID is saved on its own and the
+  // droid's options come back. No-op on other screens.
   void onDone();
 
   // Enter needs the current raw analog readings so the calibration
@@ -263,11 +270,29 @@ class MenuController {
   const DroidStore &droidStore() const { return droidStore_; }
   bool consumeDroidStoreChanged();
 
-  // Switch Droid needs a way to actually talk to the radio — set once at
-  // boot. May be left null (switching then always reports kNoTransport).
-  void setXbeeTransport(XbeeTransport *transport) {
-    xbeeTransport_ = transport;
+  // Switch Droid, edits to the droid in use and Factory Reset go through
+  // the radios here — set once at boot. May be left null (switching then
+  // always reports kNoTransport).
+  void setDroidLinks(DroidLinks *links) { links_ = links; }
+
+  // Find Droid's scan for a link type that has one (ESP-NOW). May be left
+  // null: the scan screen then never finds anything.
+  void setScanner(DroidLinkType type, DroidScanner *scanner);
+  const DroidScanner *scanner() const;
+  int selectedScanIndex() const { return scanIndex_; }
+
+  // The connection choice's highlighted link type.
+  DroidLinkType selectedLinkType() const {
+    return static_cast<DroidLinkType>(linkChoiceIndex_);
   }
+  // Whether that link's radio is fitted (the XBee carrier is optional).
+  // True when it isn't known.
+  bool linkPresent(DroidLinkType type) const;
+
+  // The ESP32's own WiFi MAC (12 hex digits), for Device Info: what a
+  // receiver lists to accept this controller. Plain string storage.
+  void setDeviceMac(const char *hex) { deviceMac_ = hex; }
+  const char *deviceMac() const { return deviceMac_; }
 
   // The XBee's own SL (queried once at boot, since it's a fixed hardware
   // address) for the Device Info screen — plain string storage, no
@@ -290,19 +315,22 @@ class MenuController {
   DroidOptionsRow selectedDroidOptionsRow() const {
     return static_cast<DroidOptionsRow>(droidOptionsRowIndex_);
   }
-  // True while the name, PAN ID or link key being typed is for a saved
-  // droid (its options screen), false while adding a new one.
+  // True while the name, connection, PAN ID, scan or link key is for a
+  // saved droid (its options screen), false while adding a new one.
   bool editingDroid() const { return editingDroid_; }
 
   // The currently-active droid's name, for the status screen — "(none)"
   // (see hasCurrentDroid()) until either a switch succeeds or
   // setCurrentDroidName() seeds it. SnipsController.ino calls the setter
-  // once at boot, having derived the name by querying the XBee module's
-  // current PAN ID (which it remembers on its own — see
-  // XbeeControl::queryPanId()) and matching it against the droid list.
+  // once at boot with the name it saved (DroidPersistence::loadCurrent()),
+  // or on a controller that never saved one, the droid matching the
+  // XBee's PAN ID.
   const char *currentDroidName() const { return currentDroidName_; }
   void setCurrentDroidName(const char *name);
   bool hasCurrentDroid() const;
+  // True once each time the current droid's name changes (a switch, a
+  // rename, Factory Reset), so SnipsController.ino can save it.
+  bool consumeCurrentDroidChanged();
 
   // Display Config picks the status screen layout (status_screen.h). It
   // edits an externally-owned StatusLayout rather than duplicating it
@@ -356,13 +384,21 @@ class MenuController {
   void confirmFactoryReset();
   void startNameEntry(bool editing);
   void finishNameEntry();
+  void startLinkChoice(bool editing);
+  void chooseLink();
   void startPanIdEntry(bool editing);
   void finishPanIdEntry();
+  void startScan(bool editing);
+  void pickScanResult();
+  DroidScanner *activeScanner();
+  // The droid being added (name, link and address so far), saved with
+  // its encryption settings.
+  void addPendingDroid(bool encrypted, const char *linkKey);
   void startLinkKeyEntry(bool editing);
   void finishLinkKeyEntry();
-  // Back from a text entry screen: editing returns to the droid's options,
-  // unchanged; adding drops the whole new droid.
-  void cancelTextEntry();
+  // Back from a step of adding or editing a droid: editing returns to the
+  // droid's options, unchanged; adding drops the whole new droid.
+  void cancelDroidStep();
   // The text entry widget behind the screen being shown, or nullptr.
   TextEntryWidget *activeTextEntry();
   void onDroidOptionsEnter();
@@ -414,6 +450,12 @@ class MenuController {
   // Typed as text, stored as hex (see link_key.h).
   TextEntryWidget linkKeyEntry_{TextEntryWidget::CharSet::kAlphanumeric,
                                 LinkKey::kMaxTextLength};
+  DroidEntry pendingDroid_;
+  int linkChoiceIndex_ = 0;
+  int scanIndex_ = 0;
+  DroidScanner *scanners_[static_cast<int>(DroidLinkType::kCount)] = {};
+  const char *deviceMac_ = "(unknown)";
+  bool currentDroidChanged_ = false;
   bool encryptionChoiceOn_ = false;
   int droidOptionsRowIndex_ = 0;
   bool editingDroid_ = false;
@@ -421,7 +463,7 @@ class MenuController {
   // after Switch Droid, the droid's options after applying an edit.
   MenuScreen switchResultReturn_ = MenuScreen::kMainMenu;
   DroidSwitchResult lastSwitchResult_ = DroidSwitchResult::kSuccess;
-  XbeeTransport *xbeeTransport_ = nullptr;
+  DroidLinks *links_ = nullptr;
   const char *deviceSerialLow_ = "(unknown)";
   char currentDroidName_[DroidEntry::kMaxNameLength + 1] = "(none)";
 
