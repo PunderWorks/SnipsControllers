@@ -171,7 +171,7 @@ jobs:
 
       - name: Coverage report
         run: |
-          output=$(gcovr --root . --filter 'src/' --exclude 'src/SnipsController\.ino' --exclude 'src/oled\.cpp' --exclude 'src/rgb_led\.cpp' --exclude 'src/calibration_store\.cpp' --exclude 'src/droid_persistence\.cpp' --exclude 'src/xbee_uart\.cpp' --exclude 'src/xbee_control\.cpp' --exclude 'src/display_layout_store\.cpp' --exclude 'src/accelerometer\.cpp' --exclude 'src/power_config_store\.cpp' --exclude 'src/xbee_droid_link\.cpp' --exclude 'src/espnow_link\.cpp' --exclude 'src/ble_link\.cpp' --print-summary --fail-under-line 90)
+          output=$(gcovr --root . --filter 'src/' --exclude 'src/SnipsController\.ino' --exclude 'src/oled\.cpp' --exclude 'src/rgb_led\.cpp' --exclude 'src/calibration_store\.cpp' --exclude 'src/droid_persistence\.cpp' --exclude 'src/xbee_uart\.cpp' --exclude 'src/xbee_control\.cpp' --exclude 'src/display_layout_store\.cpp' --exclude 'src/accelerometer\.cpp' --exclude 'src/power_config_store\.cpp' --exclude 'src/xbee_droid_link\.cpp' --exclude 'src/espnow_link\.cpp' --exclude 'src/ble_link\.cpp' --exclude 'src/current_sensor\.cpp' --exclude 'src/cell_profile_store\.cpp' --print-summary --fail-under-line 90)
           status=$?
           {
             echo '### Coverage (src/, excluding SnipsController.ino and hardware adapters)'

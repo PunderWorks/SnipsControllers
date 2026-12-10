@@ -56,6 +56,10 @@ void openTestsMenuItem(MenuController *menu, TestsMenuItem item) {
   selectSubmenuItem(menu, MainMenuItem::kTests, static_cast<int>(item));
   menu->onEnter(0, 0, 0);
 }
+void openPowerMenuItem(MenuController *menu, PowerMenuItem item) {
+  selectSubmenuItem(menu, MainMenuItem::kPower, static_cast<int>(item));
+  menu->onEnter(0, 0, 0);
+}
 
 DroidStore twoDroidStore() {
   DroidStore store;
@@ -195,7 +199,7 @@ void test_down_cycles_through_every_main_menu_item_in_order() {
   openMenu(&menu);
   const MainMenuItem order[] = {
       MainMenuItem::kSwitchDroid, MainMenuItem::kManageDroids,
-      MainMenuItem::kDeviceInfo,  MainMenuItem::kPowerConfig,
+      MainMenuItem::kDeviceInfo,  MainMenuItem::kPower,
       MainMenuItem::kDisplay,     MainMenuItem::kCalibration,
       MainMenuItem::kTests,       MainMenuItem::kFactoryReset,
   };
@@ -435,6 +439,9 @@ void test_each_submenu_item_opens_its_screen() {
       {MainMenuItem::kTests, 1, MenuScreen::kStickTest},
       {MainMenuItem::kTests, 2, MenuScreen::kTriggerTest},
       {MainMenuItem::kTests, 3, MenuScreen::kMotionTest},
+      {MainMenuItem::kPower, 0, MenuScreen::kBatteryStatus},
+      {MainMenuItem::kPower, 1, MenuScreen::kPowerConfig},
+      {MainMenuItem::kPower, 2, MenuScreen::kForgetCellConfirm},
   };
   for (const Case &c : cases) {
     MenuController menu;
@@ -481,7 +488,13 @@ void test_parent_menu_screen() {
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
                    parentMenuScreen(MenuScreen::kDeviceInfo));
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kPowerMenu));
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu ==
                    parentMenuScreen(MenuScreen::kPowerConfig));
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu ==
+                   parentMenuScreen(MenuScreen::kBatteryStatus));
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu ==
+                   parentMenuScreen(MenuScreen::kForgetCellConfirm));
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
                    parentMenuScreen(MenuScreen::kFactoryResetConfirm));
   TEST_ASSERT_TRUE(MenuScreen::kDisplayMenu ==
@@ -1089,8 +1102,7 @@ void test_power_config_up_down_wraps_over_rows() {
   MenuController menu;
   PowerConfig config;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   TEST_ASSERT_TRUE(PowerConfigRow::kOffTimeout ==
                    menu.selectedPowerConfigRow());
 
@@ -1107,8 +1119,7 @@ void test_power_config_enter_cycles_off_timeout_row() {
   PowerConfig config;
   config.offTimeoutSec = 5;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: off timeout
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
 
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_EQUAL_INT(10, config.offTimeoutSec);
@@ -1122,8 +1133,7 @@ void test_power_config_cascade_rows_cycle_through_never() {
   config.offTimeoutSec = 60;
   config.xbeeSleepTimeoutSec = 60;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig, row 0: off timeout
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
 
   menu.onEnter(0, 0, 0);
   TEST_ASSERT_EQUAL_INT(PowerConfigOptions::kNever, config.offTimeoutSec);
@@ -1140,8 +1150,7 @@ void test_power_config_enter_cycles_auto_poweroff_row_through_minute_options() {
   PowerConfig config;
   config.autoPoweroffTimeoutSec = 60;
   menu.setPowerConfig(&config);
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   for (int i = 0; i < static_cast<int>(PowerConfigRow::kAutoPoweroffTimeout);
       ++i) {
     menu.onDown();
@@ -1161,18 +1170,169 @@ void test_power_config_enter_cycles_auto_poweroff_row_through_minute_options() {
 
 void test_power_config_enter_without_config_is_noop() {
   MenuController menu;  // no setPowerConfig() call
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   menu.onEnter(0, 0, 0);  // should not crash
   TEST_ASSERT_FALSE(menu.consumePowerConfigChanged());
 }
 
-void test_power_config_back_returns_to_main_menu() {
+void test_power_config_back_returns_to_power_menu() {
   MenuController menu;
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
+  TEST_ASSERT_TRUE(MenuScreen::kPowerConfig == menu.currentScreen());
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(PowerMenuItem::kPowerManagement ==
+                   menu.selectedPowerMenuItem());
+}
+
+// ---- power submenu, battery, forget learned cell ----------------------------
+
+void test_power_menu_up_down_wraps() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kPower, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(PowerMenuItem::kBattery == menu.selectedPowerMenuItem());
+  menu.onUp();  // wraps to the last item
+  TEST_ASSERT_TRUE(PowerMenuItem::kForgetCell == menu.selectedPowerMenuItem());
+  menu.onDown();
+  TEST_ASSERT_TRUE(PowerMenuItem::kBattery == menu.selectedPowerMenuItem());
+}
+
+void test_power_menu_back_returns_to_main_menu_on_power() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kPower, 0);
   menu.onBack();
   TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(MainMenuItem::kPower == menu.selectedMainMenuItem());
+}
+
+void test_render_power_menu_lists_its_items() {
+  MenuController menu;
+  selectSubmenuItem(&menu, MainMenuItem::kPower, 1);
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("== Power ==", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("  Battery", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("> Power Management", screen.line(2));
+  TEST_ASSERT_EQUAL_STRING("  Forget Learned Cell", screen.line(3));
+}
+
+void test_battery_screen_enter_and_back_return_to_power_menu() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kBattery);
+  TEST_ASSERT_TRUE(MenuScreen::kBatteryStatus == menu.currentScreen());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  menu.onEnter(0, 0, 0);  // back in
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(PowerMenuItem::kBattery == menu.selectedPowerMenuItem());
+}
+
+void test_render_battery_screen_shows_the_status_it_was_given() {
+  MenuController menu;
+  BatteryStatus status;
+  status.currentSensePresent = true;
+  status.percent = 64;
+  status.volts = 3.871f;
+  status.milliamps = 112.0f;
+  status.averageMilliamps = 104.0f;
+  status.minutesLeft = 425;
+  status.capacityMah = 1287;
+  status.capacityLearned = true;
+  status.capacitySamples = 3;
+  menu.setBatteryStatus(&status);
+  openPowerMenuItem(&menu, PowerMenuItem::kBattery);
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Battery", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("64%  3.871V", screen.line(1));
+  TEST_ASSERT_EQUAL_STRING("Left 7h05m", screen.line(3));
+
+  // The menu shows the status as it is now, not a copy.
+  status.percent = 63;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("63%  3.871V", screen.line(1));
+}
+
+void test_render_battery_screen_without_status_shows_an_empty_one() {
+  MenuController menu;  // no setBatteryStatus() call
+  openPowerMenuItem(&menu, PowerMenuItem::kBattery);
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Battery", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("No current sensor", screen.line(4));
+}
+
+void test_forget_cell_opens_on_cancel() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kForgetCell);
+  TEST_ASSERT_TRUE(MenuScreen::kForgetCellConfirm == menu.currentScreen());
+  TEST_ASSERT_TRUE(ForgetCellChoice::kCancel ==
+                   menu.selectedForgetCellChoice());
+  menu.onEnter(0, 0, 0);  // Cancel
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.consumeForgetCellConfirmed());
+}
+
+void test_forget_cell_confirmed_reports_once() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kForgetCell);
+  menu.onUp();  // -> Forget
+  TEST_ASSERT_TRUE(ForgetCellChoice::kForget ==
+                   menu.selectedForgetCellChoice());
+  menu.onDown();  // wraps back to Cancel
+  TEST_ASSERT_TRUE(ForgetCellChoice::kCancel ==
+                   menu.selectedForgetCellChoice());
+  menu.onDown();  // -> Forget
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.consumeForgetCellConfirmed());
+  TEST_ASSERT_FALSE(menu.consumeForgetCellConfirmed());
+}
+
+void test_forget_cell_back_cancels() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kForgetCell);
+  menu.onUp();  // -> Forget
+  menu.onBack();
+  TEST_ASSERT_TRUE(MenuScreen::kPowerMenu == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.consumeForgetCellConfirmed());
+}
+
+void test_forget_cell_reopens_on_cancel() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kForgetCell);
+  menu.onUp();  // -> Forget
+  menu.onBack();
+  menu.onEnter(0, 0, 0);  // opens it again
+  TEST_ASSERT_TRUE(ForgetCellChoice::kCancel ==
+                   menu.selectedForgetCellChoice());
+}
+
+void test_render_forget_cell_confirm() {
+  MenuController menu;
+  openPowerMenuItem(&menu, PowerMenuItem::kForgetCell);
+  ScreenBuffer screen;
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Forget Learned Cell", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("  Forget", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("> Cancel", screen.line(7));
+  menu.onUp();
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("> Forget", screen.line(6));
+  TEST_ASSERT_EQUAL_STRING("  Cancel", screen.line(7));
+}
+
+void test_power_menu_item_labels() {
+  TEST_ASSERT_EQUAL_STRING("Battery",
+                           powerMenuItemLabel(PowerMenuItem::kBattery));
+  TEST_ASSERT_EQUAL_STRING(
+      "Power Management", powerMenuItemLabel(PowerMenuItem::kPowerManagement));
+  TEST_ASSERT_EQUAL_STRING("Forget Learned Cell",
+                           powerMenuItemLabel(PowerMenuItem::kForgetCell));
+  TEST_ASSERT_EQUAL_STRING("Unknown",
+                           powerMenuItemLabel(PowerMenuItem::kCount));
 }
 
 // ---- brightness -------------------------------------------------------------
@@ -1284,8 +1444,7 @@ void test_left_right_do_nothing_outside_brightness() {
   menu.onLeft();
   TEST_ASSERT_TRUE(MainMenuItem::kSwitchDroid == menu.selectedMainMenuItem());
 
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   menu.onRight();
   TEST_ASSERT_TRUE(PowerConfigRow::kOffTimeout ==
                    menu.selectedPowerConfigRow());
@@ -1457,8 +1616,7 @@ void test_main_menu_item_labels() {
                            mainMenuItemLabel(MainMenuItem::kManageDroids));
   TEST_ASSERT_EQUAL_STRING("Device Info",
                            mainMenuItemLabel(MainMenuItem::kDeviceInfo));
-  TEST_ASSERT_EQUAL_STRING("Power Management",
-                           mainMenuItemLabel(MainMenuItem::kPowerConfig));
+  TEST_ASSERT_EQUAL_STRING("Power", mainMenuItemLabel(MainMenuItem::kPower));
   TEST_ASSERT_EQUAL_STRING("Display", mainMenuItemLabel(MainMenuItem::kDisplay));
   TEST_ASSERT_EQUAL_STRING("Calibration",
                            mainMenuItemLabel(MainMenuItem::kCalibration));
@@ -1716,8 +1874,7 @@ void test_render_power_config_shows_rows_and_selection() {
   config.autoPoweroffTimeoutSec = 300;
   menu.setPowerConfig(&config);
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   menu.onDown();          // select row 1 (XBee sleep)
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("Power Management", screen.line(0));
@@ -1732,8 +1889,7 @@ void test_render_power_config_shows_rows_and_selection() {
 void test_render_power_config_without_config_shows_defaults() {
   MenuController menu;  // no setPowerConfig() call
   ScreenBuffer screen;
-  selectMainMenuItem(&menu, MainMenuItem::kPowerConfig);
-  menu.onEnter(0, 0, 0);  // -> kPowerConfig
+  openPowerMenuItem(&menu, PowerMenuItem::kPowerManagement);
   renderMenuScreen(menu, &screen);
   TEST_ASSERT_EQUAL_STRING("> OLED Off: Never", screen.line(1));
   TEST_ASSERT_EQUAL_STRING("  XBee sleep: Never", screen.line(2));
@@ -1926,7 +2082,9 @@ void test_only_the_input_test_screens_are_live() {
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kStickTest));
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kTriggerTest));
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kMotionTest));
+  TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kBatteryStatus));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kButtonTest));
+  TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kPowerConfig));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kMainMenu));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kInactive));
 }
@@ -3606,7 +3764,19 @@ int main(int argc, char **argv) {
   RUN_TEST(test_power_config_cascade_rows_cycle_through_never);
   RUN_TEST(test_power_config_enter_cycles_auto_poweroff_row_through_minute_options);
   RUN_TEST(test_power_config_enter_without_config_is_noop);
-  RUN_TEST(test_power_config_back_returns_to_main_menu);
+  RUN_TEST(test_power_config_back_returns_to_power_menu);
+  RUN_TEST(test_power_menu_up_down_wraps);
+  RUN_TEST(test_power_menu_back_returns_to_main_menu_on_power);
+  RUN_TEST(test_render_power_menu_lists_its_items);
+  RUN_TEST(test_battery_screen_enter_and_back_return_to_power_menu);
+  RUN_TEST(test_render_battery_screen_shows_the_status_it_was_given);
+  RUN_TEST(test_render_battery_screen_without_status_shows_an_empty_one);
+  RUN_TEST(test_forget_cell_opens_on_cancel);
+  RUN_TEST(test_forget_cell_confirmed_reports_once);
+  RUN_TEST(test_forget_cell_back_cancels);
+  RUN_TEST(test_forget_cell_reopens_on_cancel);
+  RUN_TEST(test_render_forget_cell_confirm);
+  RUN_TEST(test_power_menu_item_labels);
   RUN_TEST(test_brightness_up_down_wraps_over_rows);
   RUN_TEST(test_brightness_enter_cycles_screen_row);
   RUN_TEST(test_brightness_enter_cycles_led_row);

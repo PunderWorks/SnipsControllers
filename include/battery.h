@@ -56,6 +56,11 @@ class BatteryMonitor {
   // precision.
   float percentExactForPinMillivolts(float pinMillivolts) const;
 
+  // The same curve by VSYS voltage under the controller's ~100 mA load
+  // (0.0-100.0), for callers that already have volts rather than a sense
+  // pin reading.
+  float percentExactForVsysVolts(float vsysVolts) const;
+
  private:
   static constexpr float kVsysDividerRatio = 3.0f;
 };

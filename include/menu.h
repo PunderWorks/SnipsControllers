@@ -1,5 +1,6 @@
 #pragma once
 
+#include "battery_status.h"
 #include "calibration.h"
 #include "droid_store.h"
 #include "power_management.h"
@@ -24,6 +25,7 @@ enum class MenuScreen {
   kDisplayMenu,
   kCalibrationMenu,
   kTestsMenu,
+  kPowerMenu,
   kSwitchDroidList,
   kSwitchDroidResult,
   kManageDroidsList,
@@ -43,6 +45,9 @@ enum class MenuScreen {
   kDisplayConfig,
   kBrightness,
   kPowerConfig,
+  // Power > Battery: live level, voltage, current and time left.
+  kBatteryStatus,
+  kForgetCellConfirm,
   kDeviceInfo,
   kButtonTest,
   kStickTest,
@@ -51,13 +56,13 @@ enum class MenuScreen {
   kFactoryResetConfirm,
 };
 
-// The main menu, in display order. kDisplay, kCalibration and kTests open
-// submenus; the rest open their screen directly.
+// The main menu, in display order. kPower, kDisplay, kCalibration and
+// kTests open submenus; the rest open their screen directly.
 enum class MainMenuItem {
   kSwitchDroid = 0,
   kManageDroids,
   kDeviceInfo,
-  kPowerConfig,
+  kPower,
   kDisplay,
   kCalibration,
   kTests,
@@ -80,6 +85,14 @@ enum class CalibrationMenuItem {
   kCount,
 };
 
+// The Power submenu.
+enum class PowerMenuItem {
+  kBattery = 0,
+  kPowerManagement,  // the idle timeouts (kPowerConfig)
+  kForgetCell,       // clears what was learned about the cells
+  kCount,
+};
+
 // The Tests submenu.
 enum class TestsMenuItem {
   kButtonTest = 0,
@@ -94,6 +107,14 @@ enum class TestsMenuItem {
 // selected when the screen opens, so a stray Enter can't wipe the device.
 enum class FactoryResetChoice {
   kReset = 0,
+  kCancel,
+  kCount,
+};
+
+// The two choices on the Forget Learned Cell confirmation screen, like
+// Factory Reset's: Cancel is selected when it opens.
+enum class ForgetCellChoice {
+  kForget = 0,
   kCancel,
   kCount,
 };
@@ -138,13 +159,15 @@ const char *mainMenuItemLabel(MainMenuItem item);
 const char *displayMenuItemLabel(DisplayMenuItem item);
 const char *calibrationMenuItemLabel(CalibrationMenuItem item);
 const char *testsMenuItemLabel(TestsMenuItem item);
+const char *powerMenuItemLabel(PowerMenuItem item);
 
 // The list a screen returns to on Back (and on finishing, for screens
 // that finish on their own): a submenu for the screens inside one, the
 // main menu for the rest, kInactive for the main menu itself.
 MenuScreen parentMenuScreen(MenuScreen screen);
 
-// True for screens that show live readings (Stick/Trigger/Motion Test),
+// True for screens that show live readings (Stick/Trigger/Motion Test,
+// Battery),
 // which SnipsController.ino redraws on a timer instead of only on input.
 bool isLiveMenuScreen(MenuScreen screen);
 
@@ -163,6 +186,12 @@ class MenuController {
   }
   FactoryResetChoice selectedFactoryResetChoice() const {
     return static_cast<FactoryResetChoice>(factoryResetChoiceIndex_);
+  }
+  PowerMenuItem selectedPowerMenuItem() const {
+    return static_cast<PowerMenuItem>(powerMenuIndex_);
+  }
+  ForgetCellChoice selectedForgetCellChoice() const {
+    return static_cast<ForgetCellChoice>(forgetCellChoiceIndex_);
   }
 
   // The power button's double press (power_button_gestures.h): opens the
@@ -239,6 +268,9 @@ class MenuController {
                                    int *outMinX, int *outMaxX, int *outMinY,
                                    int *outMaxY);
   bool consumeFactoryResetConfirmed();
+  // True once after Forget Learned Cell is confirmed: SnipsController.ino
+  // clears the learned cell profile (cell_learner.h).
+  bool consumeForgetCellConfirmed();
 
   // Button Test screen (bring-up/support tool — see PCB/v2.x/snips/README.md's
   // Bringup Sequence, step 6): records the most recent raw button press
@@ -351,6 +383,14 @@ class MenuController {
   }
   bool consumeStatusLayoutChanged();
 
+  // The Battery screen shows an externally-owned BatteryStatus that
+  // SnipsController.ino refreshes every tick — set once at boot. May be
+  // left null (the screen then shows an empty status).
+  void setBatteryStatus(const BatteryStatus *status) {
+    batteryStatus_ = status;
+  }
+  const BatteryStatus *batteryStatus() const { return batteryStatus_; }
+
   // Power Config edits an externally-owned PowerConfig rather than
   // duplicating its state here — set once at boot, same pattern as
   // setStatusLayout(). May be left null (the menu screen then just
@@ -388,6 +428,7 @@ class MenuController {
   void enterDisplayMenuItem(DisplayMenuItem item);
   void enterCalibrationMenuItem(CalibrationMenuItem item);
   void enterTestsMenuItem(TestsMenuItem item);
+  void enterPowerMenuItem(PowerMenuItem item);
   void confirmFactoryReset();
   void startNameEntry(bool editing);
   void finishNameEntry();
@@ -422,7 +463,9 @@ class MenuController {
   int displayMenuIndex_ = 0;
   int calibrationMenuIndex_ = 0;
   int testsMenuIndex_ = 0;
+  int powerMenuIndex_ = 0;
   int factoryResetChoiceIndex_ = static_cast<int>(FactoryResetChoice::kCancel);
+  int forgetCellChoiceIndex_ = static_cast<int>(ForgetCellChoice::kCancel);
 
   TriggerCalibrationFlow triggerFlow_;
   StickCalibrationFlow stickFlow_;
@@ -440,6 +483,8 @@ class MenuController {
   int pendingStickMaxY_ = 0;
 
   bool factoryResetConfirmed_ = false;
+  bool forgetCellConfirmed_ = false;
+  const BatteryStatus *batteryStatus_ = nullptr;
 
   int lastTestedButtonIndex_ = -1;
 
