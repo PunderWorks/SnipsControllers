@@ -1,4 +1,4 @@
-### Footprint positions - created on 2026-12-01T12:40:51 ###
+### Footprint positions - created on 2026-12-10T10:12:49 ###
 ### Printed by KiCad version 10.0.5
 ## Unit = mm, Angle = deg.
 ## Side : All
@@ -11,6 +11,7 @@ C_HALL1       100nF_16V_X7R_±10%_|_CL05B104KO5NNNC_|_Samsung_|_0402            
 C_IMU_1       100nF_16V_X7R_±10%_|_CL05B104KO5NNNC_|_Samsung_|_0402                                                                                        C_0402_1005Metric                                  127.2000  -125.9000    0.0000  bottom
 C_IMU_2       2.2µF_10V_X7R_±10%_|_CL10B225KP8NNNC_|_Samsung_|_0603                                                                                        C_0603_1608Metric                                  124.7000  -125.7000  180.0000  bottom
 C_IMU_3       10nF_50V_X7R_±10%_|_CL05B103KB5NNNC_|_Samsung_|_0402                                                                                         C_0402_1005Metric                                  127.1800  -128.5000  180.0000  bottom
+C_ISENSE1     100nF_16V_X7R_±10%_|_CL05B104KO5NNNC_|_Samsung_|_0402                                                                                        C_0402_1005Metric                                  144.2800   -92.8500    0.0000  bottom
 C_LATCH_FB1   1µF_50V_X5R_±10%_|_CL10A105KB8NNNC_|_Samsung_|_0603                                                                                          C_0603_1608Metric                                  137.4000   -80.8000  180.0000  bottom
 C_LATCH_G1    1µF_6.3V_X5R_±10%_|_CL05A105KQ5NNNC_|_Samsung_|_0402                                                                                         C_0402_1005Metric                                  135.0050   -74.8900  180.0000  bottom
 C_STICK1      100nF_16V_X7R_±10%_|_CL05B104KO5NNNC_|_Samsung_|_0402                                                                                        C_0402_1005Metric                                  146.5000   -76.2050  -90.0000  bottom
@@ -51,6 +52,7 @@ U_BUCK1       Adjustable_buck_converter_2A_|_TLV62569DBVR_|_TI_|_SOT-23-5       
 U_CHG1        1-cell_Li-ion_charger_1A_|_BQ25185DLHR_|_TI_|_WSON-10                                                                                        IC_BQ25185DLHR                                     128.7500   -96.2500  180.0000  bottom
 U_HALL1       Linear_hall_sensor_A2_±42mT_|_DRV5055A2QDBZR_|_TI_|_SOT-23                                                                                   SOT-23                                             126.5000   -64.7500  180.0000  bottom
 U_IMU1        6-axis_IMU_|_ICM-42670-P_|_TDK_InvenSense_|_LGA-14_2.5x3mm                                                                                   LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y             129.8125  -127.2625  -90.0000  bottom
+U_ISENSE1     Current_and_power_monitor_I2C_|_INA226AIDGSR_|_TI_|_VSSOP-10_(DGS)                                                                           TSSOP-10_3x3mm_P0.5mm                              142.1500   -89.0500  -90.0000  bottom
 C_DBNC1       100nF_16V_X7R_±10%_|_CL05B104KO5NNNC_|_Samsung_|_0402                                                                                        C_0402_1005Metric                                  123.6000  -125.2000  180.0000  top
 C_EN1         1µF_50V_X5R_±10%_|_CL10A105KB8NNNC_|_Samsung_|_0603                                                                                          C_0603_1608Metric                                  146.0000  -120.3000    0.0000  top
 C_MCU_1       10µF_10V_X5R_±10%_|_CL10A106KP8NNNC_|_Samsung_|_0603                                                                                         C_0603_1608Metric                                  145.3000  -106.0000   90.0000  top
@@ -71,6 +73,7 @@ R_EN_PU1      10kΩ_±1%_62.5mW_|_0402WGF1002TCE_|_UNI-ROYAL_|_0402             
 R_I2C_SCL1    4.7kΩ_±1%_62.5mW_|_0402WGF4701TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  127.2000  -106.9000  -90.0000  top
 R_I2C_SDA1    4.7kΩ_±1%_62.5mW_|_0402WGF4701TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  125.5000  -105.7900  -90.0000  top
 R_RGB1        470Ω_±1%_62.5mW_|_0402WGF4700TCE_|_UNI-ROYAL_|_0402                                                                                          R_0402_1005Metric                                  127.9000  -122.9900   90.0000  top
+R_SHUNT1      20mΩ_±0.5%_1/2W_100ppm_current-sense_|_PE0603DRF570R02L_|_Yageo_|_0603                                                                       R_0603_1608Metric                                  141.5000   -98.8000  180.0000  top
 R_USB_DM1     27Ω_±1%_62.5mW_|_RC0402FR-0727RL_|_Yageo_|_0402                                                                                              R_0402_1005Metric                                  128.0200  -114.4600   90.0000  top
 R_USB_DP1     27Ω_±1%_62.5mW_|_RC0402FR-0727RL_|_Yageo_|_0402                                                                                              R_0402_1005Metric                                  128.0200  -116.4000   90.0000  top
 R_VSYS1       200kΩ_±1%_62.5mW_|_0402WGF2003TCE_|_UNI-ROYAL_|_0402                                                                                         R_0402_1005Metric                                  129.8000  -100.9900  -90.0000  top

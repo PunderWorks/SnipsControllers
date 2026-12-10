@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """SPICE checks for the V2 battery path: Q_REV1, the reverse-polarity P-FET (gate on GND) between
-BT1 and the bq25185's BAT pin.
+BT1 and the bq25185's BAT pin, and R_SHUNT1, the INA226's 20 mOhm current-sense shunt after it.
 
     python3 scripts/spice/reverse_battery_sim.py      # every scenario; exit 1 on any failure
 
@@ -16,10 +16,11 @@ from spice_lib import corners, diode, pmos, run_matrix
 
 R_CELL = 0.05         # cell internal resistance (assumed, pouch 1S)
 C_BAT = "10u"         # C_BAT1
+R_SHUNT = 0.02        # R_SHUNT1, between Q_REV1 source (VBAT_PROT, INA226 IN+) and BAT (IN-)
 VTH = (0.5, 1.3)      # AO3401A |Vgs(th)| min, max
 KP = {0.5: 5.9, 1.3: 9.8}  # gives 85 mOhm at Vgs = -2.5 V for each threshold
 VBATREG = 4.2
-BAT_MIN = -0.3        # BAT must not go below GND by more than a diode-safe margin
+BAT_MIN = -0.3        # BAT and VBAT_PROT (INA226 IN+/IN-, -0.3 V abs max) must not go further below GND
 MAX_DROP = 0.06       # cell to BAT at 0.6 A: keep BUVLO (3.0 V at BAT) close to the cell's own
 
 
@@ -33,19 +34,20 @@ def netlist(vcell, vth, load_a=0.0, charger_a=0.0, tstop="5m"):
 .model DCLAMP D(IS=1e-14 N=0.05)
 Vcell cellsrc 0 PWL(0 0 100u {vcell} 10 {vcell})
 Rcell cellsrc cell {R_CELL}
-Mrev cell 0 bat bat PREV W=1 L=1
-Dbody cell bat DBODY
-Cgs bat 0 650p
+Mrev cell 0 prot prot PREV W=1 L=1
+Dbody cell prot DBODY
+Cgs prot 0 650p
+Rshunt prot bat {R_SHUNT}
 Cbat bat 0 {C_BAT}
 {load}
 {chg}
 .tran 2u {tstop} uic
 .end
 """
-# As on the board: the cell side is the AO3401A's drain, the BAT side its source, with the body tied to
+# As on the board: the cell side is the AO3401A's drain, the shunt side (VBAT_PROT) its source, with the body tied to
 # the source. The body diode (and the model's own drain-bulk junction) point cell -> BAT.
 
-NODES = ["cellsrc", "cell", "bat"]
+NODES = ["cellsrc", "cell", "prot", "bat"]
 
 
 def cell_current(tr):
@@ -84,7 +86,7 @@ def reversed_cell(sim):
         return netlist(-vcell, vth, load_a=0.0)
 
     def check(tr, c):
-        i, vb = abs(cell_current(tr)), min(tr["bat"])
+        i, vb = abs(cell_current(tr)), min(min(tr["bat"]), min(tr["prot"]))
         ok = i < 1e-6 and vb > BAT_MIN
         return ok, f"cell current {i * 1e9:.1f} nA, BAT min {vb:.3f} V"
     return run_matrix(sim, "reversed", build, corners(vcell=(3.0, 4.2), vth=VTH), NODES, check)
@@ -98,7 +100,7 @@ def reversed_with_usb(sim):
 
     def check(tr, c):
         i = -cell_current(tr)  # current pushed into the cell's - terminal
-        vb = min(tr["bat"])
+        vb = min(min(tr["bat"]), min(tr["prot"]))
         ok = i <= 0.0075 and vb > BAT_MIN
         return ok, f"reverse current {i * 1e3:.1f} mA, BAT {tr['bat'][-1]:.2f} V, min {vb:.2f} V"
     return run_matrix(sim, "reversed+usb", build, corners(vcell=(3.0, 4.2), vth=VTH), NODES, check)

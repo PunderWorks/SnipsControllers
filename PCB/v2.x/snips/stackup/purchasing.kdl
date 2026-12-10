@@ -180,3 +180,11 @@ mpn "0402WGF2202TCE" manufacturer="UNI-ROYAL(Uniroyal Elec)" value="22kΩ" footp
 mpn "0402WGF2203TCE" manufacturer="UNI-ROYAL(Uniroyal Elec)" value="220kΩ" footprint="Resistor_SMD:R_0402_1005Metric" {
     catalog lcsc="C25767"
 }
+
+mpn "INA226AIDGSR" manufacturer="Texas Instruments" value="INA226AIDGSR" footprint="Package_SO:TSSOP-10_3x3mm_P0.5mm" {
+    catalog lcsc="C49851"
+}
+
+mpn "PE0603DRF570R02L" manufacturer="Yageo" value="20mΩ" footprint="Resistor_SMD:R_0603_1608Metric" {
+    catalog lcsc="C1730654"
+}
