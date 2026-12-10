@@ -15,6 +15,10 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="assets/snips-assembled.jpg" alt="A pair of assembled Snips controllers in grey printed shells, each with a thumbstick, six numbered buttons, an OLED screen and a wrist strap" width="600">
+</p>
+
 ## Status
 
 **V2 prototypes are built and working.** The V2 board has passed bring-up, and two controllers are assembled in the
@@ -58,9 +62,28 @@ Each controller runs on a single swappable 14500 lithium ion cell (3.7V Li-ion, 
 
 Based on datasheet figures (not yet measured on real hardware), a controller with an XBee3 Pro draws about 100 mA, so a 1300 mAh cell should last roughly 11–12 hours of use, or about 8 hours in the worst case.
 
-## Case
+<p align="center">
+  <img src="assets/snips-battery.jpg" alt="The underside of a Snips controller with the battery cover off, showing a 14500 cell in its bay" width="500">
+</p>
 
-The controller case, aka how it looks and feels in the hand is still to be designed, but will be open source, allowing you to make it as unique to your build as you'd like.
+## Shell and carrying case
+
+The controller shell, aka how it looks and feels in the hand, is 3D printed and open source, so you can make it as
+unique to your build as you'd like. The models and print files are in [`shell/`](shell).
+
+There is also an R2-D2-themed carrying case that holds both controllers and four spare cells. See [`case/`](case).
+
+<p align="center">
+  <img src="assets/snips-case.jpg" alt="The R2-D2-themed carrying case open, with four spare 14500 cells across the front, and a pair of Snips controllers in front of it" width="450">
+</p>
+
+<p align="center">
+  <a href="assets/videos/snips-case.mp4">
+    <img src="assets/videos/snips-case-poster.jpg" alt="Video: the carrying case with both controllers and four spare cells inside. Click to play" width="600">
+  </a>
+  <br>
+  <em>Video: the case with both controllers packed (click to play)</em>
+</p>
 
 ## Estimated price
 
@@ -74,6 +97,9 @@ This is yet to be determined since we're so early in the prototype stage, but th
 | [`test/`](test) | Native unit tests (no hardware required) |
 | [`docs/`](docs) | The wireless protocol, for receivers |
 | [`PCB/`](PCB) | Stackup circuit design, KiCad layout, GPIO reference, and design notes |
+| [`shell/`](shell) | The 3D-printed controller shell (Fusion models, print files, assembly guide) |
+| [`case/`](case) | The carrying case |
+| [`assets/`](assets) | Photos and video of the built controllers |
 | [`scripts/`](scripts) | BOM/part-matching tooling |
 
 ## Development
