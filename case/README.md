@@ -21,6 +21,20 @@ The blank variants are for printing in one colour, or as a base to decorate your
 |---|---|
 | ![](v2/photos/snips_case_v2_std_01_closed.png) | ![](v2/photos/snips_case_v2_pouch_01_closed.png) |
 
+A printed std case, with a pair of controllers and four spare cells:
+
+<p align="center">
+  <img src="../assets/snips-case.jpg" alt="The printed std case open, with four spare 14500 cells across the front, and a pair of Snips controllers in front of it" width="400">
+</p>
+
+<p align="center">
+  <a href="../assets/videos/snips-case.mp4">
+    <img src="../assets/videos/snips-case-poster.jpg" alt="Video: the std case with both controllers and four spare cells inside. Click to play" width="560">
+  </a>
+  <br>
+  <em>Video: the case with both controllers packed (click to play)</em>
+</p>
+
 ## Parts to buy
 
 Quantities are for one case. A blank variant takes the same parts as its decorated one.

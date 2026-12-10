@@ -12,11 +12,18 @@ through `snips_controller.stackup_sch`; sync it with the Stackup KiCad plugin. R
   <img src="assets/snips-v2-back.png" alt="KiCad render of the back of the Snips V2 board, with the power circuits, the carrier pads and the battery connector" width="289">
 </p>
 
+An assembled V2.0 board, front and back:
+
+<p align="center">
+  <img src="assets/snips-board-front.jpg" alt="Photo of the front of an assembled Snips V2.0 board, with the ESP32-S3-MINI-1U, USB-C port, macro buttons, Qwiic OLED connector and the empty thumbstick footprint" width="400">
+  <img src="assets/snips-board-back.jpg" alt="Photo of the back of an assembled Snips V2.0 board, with the battery connector, the XBee carrier pads, the buck inductor and the PunderWorks logo and QR code" width="400">
+</p>
+
 A STEP model of the assembled board is in [`step/v2.0/snips_controller.step`](step/v2.0/snips_controller.step).
 
 ## V2 board
 
-70 x 30 mm, 4 layers: F.Cu signals, In1 solid 3V3, In2 solid GND, B.Cu signals. 1.6 mm thick. Routed, not yet fabricated.
+70 x 30 mm, 4 layers: F.Cu signals, In1 solid 3V3, In2 solid GND, B.Cu signals. 1.6 mm thick. Fabricated, assembled and through bring-up.
 
 - **Module:** an ESP32-S3-MINI-1U-N8 on the top, between the macro buttons and USB, turned 270 degrees. The 19.2 mm WROOM-1U does not fit the 17.5 mm there. The turn puts the pinless GND edge on the side and the signal pins toward the stick, the OLED and the carrier; pins are assigned by position, as `GPIO_table.md` explains. USB runs about 15 mm as a result, which is well within full-speed limits. Bluetooth and ESP-NOW work with no other radio.
 - **XBee:** optional. U_XBEE1 is a row of 12 hand-solder pads on the bottom for a 22 x 17 mm castellated daughter board, which carries the XBee 3 Micro, its decoupling, the RESET pull-up and RC, and the ATTN/BOOTMODE pull-up. The link is UART with flow control, not SPI. RTS and DTR also allow XBee serial firmware recovery through the ESP32. Leave the area inside the pads free of parts; vias there stay tented. See `GPIO_table.md`.

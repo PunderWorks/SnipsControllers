@@ -100,3 +100,10 @@ the pouch set has no top/thumbstick close-ups because the top is shared).
 | ![](v2.x/photos/snips_shell_04_bottom.png) | ![](v2.x/photos/snips_shell_pouch_04_bottom.png) |
 | ![](v2.x/photos/snips_shell_08_underside_trigger_belly.png) | ![](v2.x/photos/snips_shell_pouch_08_underside_trigger_belly.png) |
 | ![](v2.x/photos/snips_shell_11_strap_slots.png) | ![](v2.x/photos/snips_shell_pouch_11_strap_slots.png) |
+
+Printed standard shells, assembled, and the battery bay with its cover off:
+
+<p align="center">
+  <img src="../assets/snips-assembled.jpg" alt="A pair of assembled Snips controllers in printed standard shells, with wrist straps" width="420">
+  <img src="../assets/snips-battery.jpg" alt="The underside of a printed standard shell with the battery cover off, showing a 14500 cell in its bay" width="420">
+</p>

@@ -7,6 +7,13 @@ A 2-layer castellated daughter board that puts a Digi XBee 3 PRO Micro on the V2
   <img src="assets/xbee-carrier-v1-back.png" alt="KiCad render of the mating side of the carrier, with the castellated edges and the label This side faces V2" width="368">
 </p>
 
+An assembled V1.0 carrier, XBee side and mating side:
+
+<p align="center">
+  <img src="assets/xbee-carrier-front.jpg" alt="Photo of an assembled XBee carrier with the XBee 3 Micro and its U.FL connector" width="300">
+  <img src="assets/xbee-carrier-back.jpg" alt="Photo of the mating side of an XBee carrier, with the castellated edges and the silkscreen This side faces V2, Snips XBee carrier V1.0" width="300">
+</p>
+
 A STEP model of the assembled board is in [`step/xbee_carrier.step`](step/xbee_carrier.step).
 
 ## Board
