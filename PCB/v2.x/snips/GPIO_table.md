@@ -44,7 +44,7 @@ Pins are chosen by position; the firmware pin map is `include/pin_assignment.h`.
 | Analog trigger | IO9 (ADC1_CH8) | 13 | DRV5055 through R_TRIG1 and C_TRIG1, about 1.6 kHz low-pass. C_TRIG1 sits beside the pin |
 | VSYS sense | IO10 (ADC1_CH9) | 14 | Divide-by-3 from VSYS. The divider sits beside the pin |
 | Macro 4 | IO11 | 15 | Direct, active low, internal pull-up |
-| I2C SDA | IO12 | 16 | OLED, IMU. R_I2C_SDA1 4.7k fitted. Top of the left edge, so SDA and SCL do not cross at the connector |
+| I2C SDA | IO12 | 16 | OLED, IMU, INA226. R_I2C_SDA1 4.7k fitted. Top of the left edge, so SDA and SCL do not cross at the connector |
 | I2C SCL | IO13 | 17 | R_I2C_SCL1 4.7k fitted |
 | Charger STAT2 | IO14 | 18 | Open drain, pulled up |
 | Charger STAT1 | IO15 | 19 | Open drain, pulled up |
@@ -89,7 +89,7 @@ With no carrier fitted these lines float, so firmware should enable pulls on IO3
 Every button wires straight to a module GPIO and to GND, using the internal pull-ups, so simultaneous presses need no diodes.
 
 ## Addresses
-OLED 0x3C, ICM-42670-P 0x68. R_I2C_SDA1 and R_I2C_SCL1 stay on the board so the IMU works with no OLED attached.
+OLED 0x3C, ICM-42670-P 0x68, INA226 battery current sense 0x40 (A0 and A1 on GND). R_I2C_SDA1 and R_I2C_SCL1 stay on the board so the IMU works with no OLED attached.
 
 ## Free pins
 TXD0 (IO43) is free. Leave IO26 unconnected (see Module rules). IO3, IO45 and IO46 are straps, so leave them unconnected.

@@ -427,5 +427,17 @@
       "size_bytes": 302985,
       "verification": "verified"
     }
+  },
+  "INA226AIDGSR_Current_Power_Monitor_I2C_VSSOP-10": {
+    "fetched": "2026-12-10",
+    "file": "INA226AIDGSR_Current_Power_Monitor_I2C_VSSOP-10.pdf",
+    "sha256": "d47ac326aebaaa45c5502c2a1000c8441e37808e8d3a0c961f8349827e705dcb",
+    "url": "https://www.ti.com/lit/ds/symlink/ina226.pdf"
+  },
+  "PE0603DRF570R02L_Yageo_PE_L_Current_Sense_Resistor": {
+    "fetched": "2026-12-10",
+    "file": "PE0603DRF570R02L_Yageo_PE_L_Current_Sense_Resistor.pdf",
+    "sha256": "961c7a87bccdd0b05ded8926236450fe4929365ec24d993aff35310e99c5a171",
+    "url": "https://www.farnell.com/datasheets/3668897.pdf"
   }
 }
