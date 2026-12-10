@@ -32,7 +32,7 @@ const char *mainMenuItemLabel(MainMenuItem item) {
     case MainMenuItem::kSwitchDroid: return "Switch Droid";
     case MainMenuItem::kManageDroids: return "Manage Droids";
     case MainMenuItem::kDeviceInfo: return "Device Info";
-    case MainMenuItem::kPowerConfig: return "Power Management";
+    case MainMenuItem::kPower: return "Power";
     case MainMenuItem::kDisplay: return "Display";
     case MainMenuItem::kCalibration: return "Calibration";
     case MainMenuItem::kTests: return "Tests";
@@ -73,6 +73,16 @@ const char *testsMenuItemLabel(TestsMenuItem item) {
   return "Unknown";
 }
 
+const char *powerMenuItemLabel(PowerMenuItem item) {
+  switch (item) {
+    case PowerMenuItem::kBattery: return "Battery";
+    case PowerMenuItem::kPowerManagement: return "Power Management";
+    case PowerMenuItem::kForgetCell: return "Forget Learned Cell";
+    case PowerMenuItem::kCount: break;
+  }
+  return "Unknown";
+}
+
 MenuScreen parentMenuScreen(MenuScreen screen) {
   switch (screen) {
     case MenuScreen::kInactive:
@@ -90,6 +100,10 @@ MenuScreen parentMenuScreen(MenuScreen screen) {
     case MenuScreen::kTriggerTest:
     case MenuScreen::kMotionTest:
       return MenuScreen::kTestsMenu;
+    case MenuScreen::kBatteryStatus:
+    case MenuScreen::kPowerConfig:
+    case MenuScreen::kForgetCellConfirm:
+      return MenuScreen::kPowerMenu;
     default:
       return MenuScreen::kMainMenu;
   }
@@ -99,7 +113,8 @@ bool isLiveMenuScreen(MenuScreen screen) {
   return screen == MenuScreen::kStickTest ||
          screen == MenuScreen::kTriggerTest ||
          screen == MenuScreen::kMotionTest ||
-         screen == MenuScreen::kManageDroidsScan;
+         screen == MenuScreen::kManageDroidsScan ||
+         screen == MenuScreen::kBatteryStatus;
 }
 
 MainMenuItem MenuController::selectedMainMenuItem() const {
@@ -217,10 +232,19 @@ void MenuController::onUp() {
       testsMenuIndex_ = wrapIndex(testsMenuIndex_ - 1,
                                   static_cast<int>(TestsMenuItem::kCount));
       break;
+    case MenuScreen::kPowerMenu:
+      powerMenuIndex_ = wrapIndex(powerMenuIndex_ - 1,
+                                  static_cast<int>(PowerMenuItem::kCount));
+      break;
     case MenuScreen::kFactoryResetConfirm:
       factoryResetChoiceIndex_ =
           wrapIndex(factoryResetChoiceIndex_ - 1,
                     static_cast<int>(FactoryResetChoice::kCount));
+      break;
+    case MenuScreen::kForgetCellConfirm:
+      forgetCellChoiceIndex_ =
+          wrapIndex(forgetCellChoiceIndex_ - 1,
+                    static_cast<int>(ForgetCellChoice::kCount));
       break;
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
@@ -298,10 +322,19 @@ void MenuController::onDown() {
       testsMenuIndex_ = wrapIndex(testsMenuIndex_ + 1,
                                   static_cast<int>(TestsMenuItem::kCount));
       break;
+    case MenuScreen::kPowerMenu:
+      powerMenuIndex_ = wrapIndex(powerMenuIndex_ + 1,
+                                  static_cast<int>(PowerMenuItem::kCount));
+      break;
     case MenuScreen::kFactoryResetConfirm:
       factoryResetChoiceIndex_ =
           wrapIndex(factoryResetChoiceIndex_ + 1,
                     static_cast<int>(FactoryResetChoice::kCount));
+      break;
+    case MenuScreen::kForgetCellConfirm:
+      forgetCellChoiceIndex_ =
+          wrapIndex(forgetCellChoiceIndex_ + 1,
+                    static_cast<int>(ForgetCellChoice::kCount));
       break;
     case MenuScreen::kSwitchDroidList:
       if (droidStore_.count() > 0) {
@@ -433,6 +466,7 @@ void MenuController::onBack() {
     case MenuScreen::kDisplayMenu:
     case MenuScreen::kCalibrationMenu:
     case MenuScreen::kTestsMenu:
+    case MenuScreen::kPowerMenu:
     case MenuScreen::kSwitchDroidList:
     case MenuScreen::kManageDroidsList:
       screen_ = MenuScreen::kMainMenu;
@@ -472,6 +506,8 @@ void MenuController::onBack() {
     case MenuScreen::kDisplayConfig:
     case MenuScreen::kBrightness:
     case MenuScreen::kPowerConfig:
+    case MenuScreen::kBatteryStatus:
+    case MenuScreen::kForgetCellConfirm:
     case MenuScreen::kDeviceInfo:
     case MenuScreen::kButtonTest:
     case MenuScreen::kStickTest:
@@ -498,9 +534,9 @@ void MenuController::enterMainMenuItem(MainMenuItem item) {
     case MainMenuItem::kDeviceInfo:
       screen_ = MenuScreen::kDeviceInfo;
       break;
-    case MainMenuItem::kPowerConfig:
-      powerConfigRowIndex_ = 0;
-      screen_ = MenuScreen::kPowerConfig;
+    case MainMenuItem::kPower:
+      powerMenuIndex_ = 0;
+      screen_ = MenuScreen::kPowerMenu;
       break;
     case MainMenuItem::kDisplay:
       displayMenuIndex_ = 0;
@@ -578,6 +614,24 @@ void MenuController::enterTestsMenuItem(TestsMenuItem item) {
   }
 }
 
+void MenuController::enterPowerMenuItem(PowerMenuItem item) {
+  switch (item) {
+    case PowerMenuItem::kBattery:
+      screen_ = MenuScreen::kBatteryStatus;
+      break;
+    case PowerMenuItem::kPowerManagement:
+      powerConfigRowIndex_ = 0;
+      screen_ = MenuScreen::kPowerConfig;
+      break;
+    case PowerMenuItem::kForgetCell:
+      forgetCellChoiceIndex_ = static_cast<int>(ForgetCellChoice::kCancel);
+      screen_ = MenuScreen::kForgetCellConfirm;
+      break;
+    case PowerMenuItem::kCount:
+      break;
+  }
+}
+
 void MenuController::confirmFactoryReset() {
   factoryResetConfirmed_ = true;
   droidStore_ = DroidStore();
@@ -604,6 +658,9 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       break;
     case MenuScreen::kTestsMenu:
       enterTestsMenuItem(selectedTestsMenuItem());
+      break;
+    case MenuScreen::kPowerMenu:
+      enterPowerMenuItem(selectedPowerMenuItem());
       break;
 
     case MenuScreen::kSwitchDroidList:
@@ -739,6 +796,16 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
       break;
 
     case MenuScreen::kDeviceInfo:
+    case MenuScreen::kBatteryStatus:
+      screen_ = parentMenuScreen(screen_);
+      break;
+
+    // Like Factory Reset: Enter acts on the selected choice, and Cancel
+    // does the same as Back.
+    case MenuScreen::kForgetCellConfirm:
+      if (selectedForgetCellChoice() == ForgetCellChoice::kForget) {
+        forgetCellConfirmed_ = true;
+      }
       screen_ = parentMenuScreen(screen_);
       break;
 
@@ -1107,6 +1174,12 @@ bool MenuController::consumeFactoryResetConfirmed() {
   return true;
 }
 
+bool MenuController::consumeForgetCellConfirmed() {
+  if (!forgetCellConfirmed_) return false;
+  forgetCellConfirmed_ = false;
+  return true;
+}
+
 bool MenuController::consumeDroidStoreChanged() {
   if (!droidStoreChanged_) return false;
   droidStoreChanged_ = false;
@@ -1437,6 +1510,36 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
                        return testsMenuItemLabel(static_cast<TestsMenuItem>(i));
                      });
       break;
+
+    case MenuScreen::kPowerMenu:
+      renderMenuList(screen, "== Power ==",
+                     static_cast<int>(PowerMenuItem::kCount),
+                     static_cast<int>(menu.selectedPowerMenuItem()),
+                     [](int i) {
+                       return powerMenuItemLabel(static_cast<PowerMenuItem>(i));
+                     });
+      break;
+
+    case MenuScreen::kBatteryStatus: {
+      const BatteryStatus fallback;
+      BatteryStatusScreen::render(
+          menu.batteryStatus() != nullptr ? *menu.batteryStatus() : fallback,
+          screen);
+      break;
+    }
+
+    case MenuScreen::kForgetCellConfirm: {
+      screen->setLine(0, "Forget Learned Cell");
+      screen->setLine(1, "Clears what this");
+      screen->setLine(2, "controller learned");
+      screen->setLine(3, "about its cells. It");
+      screen->setLine(4, "learns again as used.");
+      const bool forget =
+          menu.selectedForgetCellChoice() == ForgetCellChoice::kForget;
+      screen->setLine(6, forget ? "> Forget" : "  Forget");
+      screen->setLine(7, forget ? "  Cancel" : "> Cancel");
+      break;
+    }
 
     case MenuScreen::kSwitchDroidList: {
       screen->setLine(0, "Switch Droid");

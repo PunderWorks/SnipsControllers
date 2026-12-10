@@ -8,11 +8,15 @@
 #include "accelerometer.h"
 #include "activity.h"
 #include "battery.h"
+#include "battery_gauge.h"
 #include "battery_level_filter.h"
+#include "battery_status.h"
 #include "boot_screen.h"
 #include "buttons.h"
 #include "calibration.h"
 #include "calibration_store.h"
+#include "cell_profile_store.h"
+#include "current_sensor.h"
 #include "display_layout_store.h"
 #include "droid_link.h"
 #include "droid_persistence.h"
@@ -22,6 +26,7 @@
 #include "frame_buffer.h"
 #include "icm42670p_registers.h"
 #include "imu.h"
+#include "ina226_registers.h"
 #include "loop_pacer.h"
 #include "low_battery.h"
 #include "menu.h"
@@ -60,7 +65,21 @@ OledDisplay oledDisplay;
 RgbLed rgbLed;
 StatusLedController statusLedController;
 BatteryMonitor batteryMonitor;
+// The voltage-only level, from VSYS: the battery level on boards without
+// the INA226, and the fallback if it stops answering.
 BatteryLevelFilter batteryLevelFilter;
+// Battery current sense (INA226, PCB #175 on): absent on the first V2
+// boards, where begin() finds nothing and the gauge never starts.
+CurrentSensor currentSensor;
+// The level from the current sense, learning the cells as it goes (see
+// battery_gauge.h and cell_learner.h).
+BatteryGauge batteryGauge;
+// What the menu's Battery screen shows, refreshed every tick.
+BatteryStatus batteryStatus;
+// The INA226 averages over 282 ms (Ina226::kRunConfig), so reading it
+// twice as often as that gains nothing.
+constexpr unsigned long kPowerReadIntervalMs = 500;
+unsigned long lastPowerReadMs = 0;
 CalibrationData calibrationData;
 MenuController menuController;
 XbeeControl xbeeControl;
@@ -278,6 +297,10 @@ RgbColor statusColor(SystemState state) {
 void performGracefulShutdown(bool animate) {
   Serial.println("Shutting down...");
 
+  // What was counted this session, and the level the next power-on
+  // compares with to tell whether it's the same cell (cell_learner.h).
+  if (batteryGauge.started()) CellProfileStore::save(batteryGauge.profile());
+
   FrameBuffer frame;
   if (animate) {
     oledDisplay.setPowerOn(true);
@@ -364,6 +387,25 @@ void printBatteryReading() {
       pinMillivolts, batteryMonitor.vsysVoltsFor(pinMillivolts),
       batteryMonitor.percentForPinMillivolts(pinMillivolts),
       batteryLevelFilter.percent());
+  if (!currentSensor.isPresent()) {
+    Serial.println("INA226: not fitted on this board");
+    return;
+  }
+  const PowerReading reading = currentSensor.read();
+  const BatteryStatus status = batteryGauge.status();
+  const CellProfile &profile = batteryGauge.profile();
+  Serial.printf(
+      "INA226: %s %.3f V, %.1f mA now, %.1f mA avg, %d%% shown (%s)\n",
+      reading.valid ? "VBAT" : "no reading,", reading.volts,
+      reading.milliamps, status.averageMilliamps, batteryGauge.percent(),
+      batteryGauge.fresh(millis()) ? "gauge" : "VSYS fallback");
+  Serial.printf(
+      "Cell: %.0f mAh from %u run(s), R %.3f Ohm from %u step(s), chain %s "
+      "%.0f mAh, low %.0f%%\n",
+      status.capacityMah, static_cast<unsigned>(profile.capacitySamples),
+      profile.resistanceOhms, static_cast<unsigned>(profile.resistanceSamples),
+      profile.chainFromFull ? "from full" : "partial", profile.chainMah,
+      profile.chainLowPercent);
 }
 
 // "xbee" command: why a droid shows "Searching...". AI says whether the
@@ -496,9 +538,23 @@ void setup() {
   // PCB/v2.x/snips/GPIO_table.md) — plain INPUT, no internal pull needed.
   pinMode(PinAssignment::kChargeStat1, INPUT);
   pinMode(PinAssignment::kChargeStat2, INPUT);
-  // Calibrated millivolts, not a raw count: see battery.h.
-  const int bootBatteryPercent = batteryMonitor.percentForPinMillivolts(
-      analogReadMilliVolts(PinAssignment::kVsysSense));
+  // Battery current sense, if this board has one (the first V2 boards
+  // don't). Read once at boot, before the radio and display draw much, so
+  // the gauge starts from a near-rest voltage (see BatteryGauge::begin()).
+  const bool currentSensePresent = currentSensor.begin();
+  if (currentSensePresent) {
+    delay(Ina226::kBootSettleMs);
+    batteryGauge.setProfile(CellProfileStore::load());
+    batteryGauge.begin(currentSensor.read(), millis());
+    currentSensor.startRunning();
+  }
+  // Calibrated millivolts, not a raw count: see battery.h. The gauge's
+  // level when it started, the VSYS level otherwise.
+  const int bootBatteryPercent =
+      batteryGauge.started()
+          ? batteryGauge.percent()
+          : batteryMonitor.percentForPinMillivolts(
+                analogReadMilliVolts(PinAssignment::kVsysSense));
   const ChargeState bootChargeState = batteryMonitor.chargeStateFor(
       digitalRead(PinAssignment::kChargeStat1) == HIGH,
       digitalRead(PinAssignment::kChargeStat2) == HIGH);
@@ -542,6 +598,10 @@ void setup() {
   Serial.printf("Snips Controller %s, firmware %s (%s), reset: %s\n",
                 PinAssignment::kBoardName, Firmware::kVersion,
                 Firmware::kCommit, resetReasonName(esp_reset_reason()));
+  Serial.println(!currentSensePresent ? "Current sense: not fitted"
+                 : batteryGauge.started()
+                     ? "Current sense: INA226 found"
+                     : "Current sense: INA226 found, no valid reading");
 
   // If the battery is already at/below the critical threshold the
   // instant the device is turned on (e.g. it sat unused long enough to
@@ -553,6 +613,10 @@ void setup() {
   {
     if (bootBatteryPercent <= BatteryThresholds::kCriticalPercent) {
       Serial.println("Battery critical at boot -- powering off.");
+      // Keep what the boot reading taught the learner (the cell's level).
+      if (batteryGauge.started()) {
+        CellProfileStore::save(batteryGauge.profile());
+      }
       if (oledDisplay.begin()) {
         ScreenBuffer emptyScreen;
         renderBatteryEmptyScreen(&emptyScreen);
@@ -604,6 +668,7 @@ void setup() {
   // (no behavior change) if none has been saved yet.
   powerManager.setConfig(powerConfig);
   menuController.setPowerConfig(&powerConfig);
+  menuController.setBatteryStatus(&batteryStatus);
 
   // If the IMU doesn't answer, motion just never counts as activity — no
   // special-casing needed elsewhere.
@@ -845,6 +910,13 @@ void loop() {
     activityDetector.setCalibration(calibrationData);
     uplinkControlGate.setCalibration(calibrationData);
     Serial.println("Factory reset: calibration cleared.");
+    // The learned cell too; the save-due check in loop() stores it.
+    batteryGauge.forget();
+  }
+
+  if (menuController.consumeForgetCellConfirmed()) {
+    batteryGauge.forget();
+    Serial.println("Learned cell forgotten.");
   }
 
   // MenuController clears its in-memory droid list as part of factory
@@ -971,10 +1043,34 @@ void loop() {
   }
 
   // Smoothed, with hysteresis, so the reported percent doesn't flicker
-  // between neighbours from ADC noise — see battery_level_filter.h.
-  const int batteryPercent = batteryLevelFilter.update(vsysPinMillivolts, now);
+  // between neighbours from ADC noise — see battery_level_filter.h. Kept
+  // running with the current sense too, as its fallback.
+  const int vsysBatteryPercent =
+      batteryLevelFilter.update(vsysPinMillivolts, now);
   const ChargeState chargeState =
       batteryMonitor.chargeStateFor(stat1High, stat2High);
+
+  // The current sense's level when it's working (see battery_gauge.h),
+  // the VSYS level when the board has none or it stops answering.
+  if (batteryGauge.started() &&
+      now - lastPowerReadMs >= kPowerReadIntervalMs) {
+    lastPowerReadMs = now;
+    batteryGauge.update(currentSensor.read(), chargeState, now);
+  }
+  const bool gaugeFresh = batteryGauge.fresh(now);
+  const int batteryPercent =
+      gaugeFresh ? batteryGauge.percent() : vsysBatteryPercent;
+  if (gaugeFresh) {
+    batteryStatus = batteryGauge.status();
+  } else {
+    batteryStatus = BatteryStatus();
+    batteryStatus.percent = batteryPercent;
+    batteryStatus.volts = batteryMonitor.vsysVoltsFor(vsysPinMillivolts);
+    batteryStatus.charging = chargeState == ChargeState::kCharging;
+  }
+  if (batteryGauge.started() && batteryGauge.consumeSaveDue(now)) {
+    CellProfileStore::save(batteryGauge.profile());
+  }
 
   // Low battery warning/safe-shutdown — see low_battery.h. Checked every
   // tick (not just the once-a-second block below) so the countdown's
@@ -1192,6 +1288,13 @@ void loop() {
       Serial.print(chargeStateName(chargeState));
       Serial.print("), USB ");
       Serial.println(usbPowerName(usbPower));
+      if (gaugeFresh) {
+        Serial.printf("Cell %.3f V, %.1f mA (avg %.1f), %s\n",
+                      batteryStatus.volts, batteryStatus.milliamps,
+                      batteryStatus.averageMilliamps,
+                      batteryStatus.capacityLearned ? "capacity learned"
+                                                    : "learning capacity");
+      }
       Serial.print("Trigger ");
       Serial.print(triggerPercent);
       Serial.println("%");

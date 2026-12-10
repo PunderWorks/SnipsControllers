@@ -68,7 +68,10 @@ constexpr size_t kCurvePoints = sizeof(kDischargeCurve) / sizeof(kDischargeCurve
 }  // namespace
 
 float BatteryMonitor::percentExactForPinMillivolts(float pinMillivolts) const {
-  const float volts = vsysVoltsFor(pinMillivolts);
+  return percentExactForVsysVolts(vsysVoltsFor(pinMillivolts));
+}
+
+float BatteryMonitor::percentExactForVsysVolts(float volts) const {
   // Clamp at both ends, so nothing above the top point can read over 100%
   // and nothing below the bottom point under 0%.
   if (volts >= kDischargeCurve[0].vsysVolts) return 100.0f;

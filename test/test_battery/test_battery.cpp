@@ -149,6 +149,18 @@ void test_usb_power_names() {
   TEST_ASSERT_EQUAL_STRING("unknown", usbPowerName(static_cast<UsbPower>(99)));
 }
 
+void test_percent_by_vsys_volts_matches_the_pin_reading() {
+  BatteryMonitor monitor;
+  // 1300 mV at the pin is 3.9 V at VSYS (divide by 3).
+  TEST_ASSERT_FLOAT_WITHIN(0.001f,
+                           monitor.percentExactForPinMillivolts(1300.0f),
+                           monitor.percentExactForVsysVolts(3.9f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 100.0f,
+                           monitor.percentExactForVsysVolts(4.2f));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f,
+                           monitor.percentExactForVsysVolts(3.0f));
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_charge_state_both_high_is_done);
@@ -166,5 +178,6 @@ int main(int argc, char **argv) {
   RUN_TEST(test_charging_without_host_means_power_only_usb);
   RUN_TEST(test_no_host_and_not_charging_is_not_detected);
   RUN_TEST(test_usb_power_names);
+  RUN_TEST(test_percent_by_vsys_volts_matches_the_pin_reading);
   return UNITY_END();
 }
