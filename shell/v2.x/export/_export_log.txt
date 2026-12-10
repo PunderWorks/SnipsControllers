@@ -341,3 +341,11 @@ Print files regenerated for the new/changed parts only (unchanged print STEPs we
   - MH4 (rear right): the head well now comes within 0.05 mm of the bottom JST relief over z -3.04..-2.29. The slicer will drop that sliver (a small internal slit into the JST pocket); the head seat ring does not overlap the relief, so the head still sits on solid plastic all round. MH3's well top stays 1.14 mm under the XBee carrier relief.
   - Exported from the repo f3d imported into Fusion (unsaved document): component STEP/STL export from that document wrote empty files, so STL was exported from the body and STEP from a body copy in a scratch document. STLs watertight, one lump. The f3d archive was re-imported and checked (screw_len 10 mm, same volumes).
   - Re-exported: BottomShell and BottomShell_Pouch (stl, step, print/stl, print/step) and the f3d archive. Other parts unchanged.
+
+2026-12-10: StickCap underside gap filled
+  - Problem: a groove at the top of the cap's bore (r 12.4 -> 12.97 mm, z 19.2..20.3 in the model) left a 0.57 mm flat ring that faced down when the cap prints dome-down, so it printed as an unsupported overhang.
+  - Fix: one feature at the end of the StickCap timeline, "Cap underside gap fill": the flat ring extruded (join) up to the bore's ceiling face (to-entity, no new parameter). The bore is now one straight r 12.4 mm wall from the glue face (z 16.2) to the ceiling (z 20.3).
+  - StickCap 1127.9 -> 1160.7 mm3; one body; model health unchanged (only the existing group items report). Flat downward-facing area in print orientation 75.1 -> 29.6 mm2 (the 45.5 mm2 ring is gone); STL identical to the previous one outside the filled band (0.000 mm deviation).
+  - Stick clearance: nothing else overlaps the filled ring. The ThumbstickKnob_Ref is r 8.2..9.4 mm at those heights (>3 mm away at rest). Tilted about pivots at z 6..14 mm, the knob touches the existing cap 8 deg or more before it could reach the fill, so stick travel is unchanged.
+  - Exported from the repo f3d imported into Fusion (unsaved document): STL from the body (high refinement, binary), STEP from a body copy in a scratch document. The f3d archive was re-imported and checked (timeline 675, fill last, same volume).
+  - Re-exported: StickCap (stl, step, print/stl, print/step) and the f3d archive. Other parts unchanged.

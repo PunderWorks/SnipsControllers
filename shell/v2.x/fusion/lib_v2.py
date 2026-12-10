@@ -1083,8 +1083,35 @@ def build_stick_cap(root, des, top_comp):
         ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(col, VI('peg_lead'), False)
         comp.features.chamferFeatures.add(ci).name = nm
     build_cap_button_notch(cc, des)
+    build_cap_gap_fill(cc)
     build_stick_ring_relief(top_comp, des)
     return cc
+
+
+def build_cap_gap_fill(cc):
+    """Fill the groove at the top of the cap's bore (r 12.4 -> 12.97 mm, 1.1 mm tall in the hollowed bump): its flat
+    ring faced down with the cap printed dome-down and printed as an unsupported overhang. The ring is extruded (join)
+    up to the bore's ceiling, so the bore is one straight wall. Sized by the faces, no parameter of its own."""
+    body = cc.bRepBodies.item(0)
+    def planes(sign):
+        out = []
+        for f in body.faces:
+            if f.geometry.objectType != 'adsk::core::Plane':
+                continue
+            _, n = f.evaluator.getNormalAtPoint(f.pointOnFace)
+            if n.z * sign > 0.99:
+                out.append((f.boundingBox.minPoint.z, f))
+        return sorted(out, key=lambda t: t[0])
+    # The groove's ring is the lowest up-facing flat face; the cap's top is the other one.
+    ups = planes(1)
+    if len(ups) < 2:
+        return  # no groove (already filled)
+    ring_z, ring = ups[0]
+    ceil = next(f for z, f in planes(-1) if z > ring_z)
+    inp = cc.features.extrudeFeatures.createInput(ring, FE.JoinFeatureOperation)
+    inp.setOneSideExtent(adsk.fusion.ToEntityExtentDefinition.create(ceil, False), adsk.fusion.ExtentDirections.PositiveExtentDirection)
+    inp.participantBodies = [body]
+    cc.features.extrudeFeatures.add(inp).name = 'Cap underside gap fill'
 
 
 STICK_RELIEF_PARAMS = [
