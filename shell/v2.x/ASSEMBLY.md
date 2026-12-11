@@ -16,6 +16,8 @@ and for a pair. It assumes the standard shell, which takes a swappable 14500 cel
 * Tweezers
 * Crimpers for DuPont and JST PH connectors
 
+<img src="photos/assembly/assembly_00_tools_and_parts.jpg" width="260">
+
 ## Parts to buy
 
 | Item | Part | Per controller | Order for a pair | Notes |
@@ -35,6 +37,7 @@ and for a pair. It assumes the standard shell, which takes a swappable 14500 cel
 | XBee carrier | XBee carrier board, `PCB/v2.x/xbee-carrier` | 1 | 2 | Comes assembled, with the XBee 3 PRO Micro already on it. Needed to talk to Amidala droids |
 | Cell | [Keeppower 1300 mAh 14500, protected, button top](https://illumn.com/14500-keeppower-p1413tc-1300mah-3-6v-protected-button-top-usb-c-charge-port.html) | 2 | 4 | One in use and one spare. The v2 carrying case holds four spares. Use 3.7 V Li-ion, not 3.2 V LiFePO4 |
 | Wrist strap | Strap with a thin flat loop, about 3 x 1 mm | 1 | 2 | Threads through the two slots in the bottom shell |
+| Light pipe | Clear (transparent) 1.75 mm 3D-printer filament | about 5 cm | about 10 cm | Carries the status LED's light to the rear of the shell (step 5.4) |
 
 ## Printed parts
 
@@ -68,6 +71,8 @@ Pro Tip: If you can print with support filament as the support interface, you'll
       length, away from the header edge, not out past it.
    5. Solder one pin, check that the header sits flat and square, then solder the other three.
 
+   <img src="photos/assembly/assembly_1-3_oled_header_front.jpg" width="260"> <img src="photos/assembly/assembly_1-3_oled_header_side.jpg" width="260">
+
    **If you can't get the solder out of the holes:** break the right-angle header into single pins instead. Melt the
    solder in each hole with the iron and push one pin in at a time. Keep the pins lined up and flat against the OLED,
    so the cable plugs in and the header doesn't get in the way when the OLED goes into the shell.
@@ -75,6 +80,9 @@ Pro Tip: If you can print with support filament as the support interface, you'll
    can while still reaching from `U_OLED1` to the OLED: extra slack is hard to fit in the top shell. Match the wires to
    the pin labels printed on the OLED (GND, VCC, SCL, SDA). The order varies between sellers, so go by the labels, not
    the pin positions.
+
+   <img src="photos/assembly/assembly_1-4_oled_cable.jpg" width="260">
+
 5. **Antenna.** Press the antenna's U.FL plug gently onto the XBee's U.FL connector. On a board without an XBee, plug it
    into the ESP32's U.FL connector on the top side instead. ESP-NOW support is planned but the firmware doesn't have it
    yet, so a controller without an XBee can't talk to a droid until then.
@@ -86,15 +94,30 @@ Pro Tip: If you can print with support filament as the support interface, you'll
 
 1. Test-fit the positive (button) contact and find where its tab sticks up. Bend the tab 90 degrees so that it lines up
    with the cut-out in the bottom shell.
+
+   <img src="photos/assembly/assembly_2-1_positive_contact_test_fit.jpg" width="260"> <img src="photos/assembly/assembly_2-1_positive_contact_tab.jpg" width="260"> <img src="photos/assembly/assembly_2-1_positive_contact_bent_tab.jpg" width="260"> <img src="photos/assembly/assembly_2-1_positive_contact_seated.jpg" width="260">
+
 2. Take the positive contact out and solder the red (positive) battery wire to the hole in its tab. Keep the joint as
    flat as you can.
+
+   <img src="photos/assembly/assembly_2-2_solder_positive_wire.jpg" width="260">
+
 3. Push the black (negative) wire through the hole in the bottom shell for the negative contact. With the wire through the hole,
    solder it to the hole in the negative contact.
+
+   <img src="photos/assembly/assembly_2-3_negative_wire_through_shell.jpg" width="260"> <img src="photos/assembly/assembly_2-3_solder_negative_contact.jpg" width="260">
+
 4. Drop the contacts into their U-shaped pockets in the `BottomShell`: the positive contact at the rear (palm) end, the
    negative contact at the front (trigger) end. The ledges beside the bay are marked **+** and **-**. The crush ribs hold
    each contact in place while you work.
+
+   <img src="photos/assembly/assembly_2-4_positive_contact_in_pocket.jpg" width="260"> <img src="photos/assembly/assembly_2-4_negative_contact_in_pocket.jpg" width="260">
+
 5. Put a dab of hot glue or CA glue on the top edge of each contact plate, in the relief step where the wire leaves the
    tab. CA glue can leave a white film (bloom) on the cell, so give it a day to cure before putting a cell in.
+
+   <img src="photos/assembly/assembly_2-5_glue_contact.jpg" width="260">
+
 6. Run the wires to where the JST connector will sit and cut them so there is very little slack. They will not be the
    same length. Crimp a 2-pin JST PH female connector onto the ends, with the positive wire in pin 1 and the negative
    wire in pin 2. Put a cell in and check with a multimeter that pin 1 reads positive.
@@ -104,12 +127,27 @@ Pro Tip: If you can print with support filament as the support interface, you'll
 1. Glue the magnet into the pocket in the trigger's magnet tab with CA glue. Either side can face up. **You must run
    Trigger Calibration (step 7) before using the trigger**: it learns which way the reading moves for your magnet. If you
    flip or replace the magnet later, run Trigger Calibration again.
+
+   <img src="photos/assembly/assembly_3-1_trigger_magnet.jpg" width="260">
+
 2. Slide the `TriggerPost` through the trigger's D bore.
+
+   <img src="photos/assembly/assembly_3-2_trigger_post.jpg" width="260">
+
 3. Put the torsion spring on the post. Fit one leg into the ear slot on the trigger. If the 0.35 mm wire won't slide
    into the slot, ream the slot.
+
+   <img src="photos/assembly/assembly_3-3_trigger_spring.jpg" width="260">
+
 4. Drop the post into the U-slots in the bottom shell with its neck lined up with the two lips, then push it 1 mm toward
    the closed pocket so it locks under the lips.
+
+   <img src="photos/assembly/assembly_3-4_trigger_in_shell.jpg" width="260">
+
 5. Secure the spring's other leg underneath the overhang on the bottom shell.
+
+   <img src="photos/assembly/assembly_3-5_spring_leg_under_overhang.jpg" width="260">
+
 6. Check that the trigger springs back to rest against its stop and moves through the full pull without rubbing.
 
 ### 4. Wrist strap (bottom shell)
@@ -122,28 +160,58 @@ If you want a wrist strap, put it on now, while the bottom shell is open.
 3. Feed the strap through the loop.
 4. Pull the strap to tighten it.
 
+<img src="photos/assembly/assembly_4_wrist_strap.jpg" width="260"> <img src="photos/assembly/assembly_4_wrist_strap_threaded.jpg" width="260">
+
 ### 5. Top shell
 
 1. **Stick cap.** Glue the `StickCap` to the seat ring on the `TopShell`. Its pegs fit only one way.
+
+   <img src="photos/assembly/assembly_5-1_stick_cap.jpg" width="260"> <img src="photos/assembly/assembly_5-1_stick_cap_glued.jpg" width="260">
+
 2. **OLED.** Plug the cable into the OLED. Slide the OLED in from the front under the three walls, then lift it onto the
    locating pegs. Press gently until it snaps into place on both sides.
+
+   <img src="photos/assembly/assembly_5-2_oled_in_shell.jpg" width="260"> <img src="photos/assembly/assembly_5-2_oled_snapped_in.jpg" width="260">
+
 3. **Buttons.** Put `FaceButton1` to `FaceButton6` into their bores, the side buttons into their openings, and the
    `PowerButton` into its guide. The power button goes in past the `MH3` screw post. Hold the side and power buttons in
    from the outside with painter's tape until the shell is closed, so they don't fall out.
 
+   <img src="photos/assembly/assembly_5-3_buttons.jpg" width="260"> <img src="photos/assembly/assembly_5-3_buttons_taped.jpg" width="260">
+
+4. **Light pipe.** The status LED shines out of the rear of the shell, beside the USB opening, through a short piece of
+   clear filament. Push clear 1.75 mm filament into the small hole beside the USB opening from the outside and feed it
+   along the curved channel until it comes out above the status LED's seat inside the shell. Trim the inside end flush
+   with the seat so the filament doesn't press on the LED when the board goes in, and cut the outside end flush with
+   the shell.
+
+   <img src="photos/assembly/assembly_5-4_light_pipe_inside.jpg" width="260"> <img src="photos/assembly/assembly_5-4_light_pipe_trimmed.jpg" width="260">
+
 ### 6. Close the shell
 
 1. Plug the OLED cable into `U_OLED1` on the board. Check that it seats fully.
+
+   <img src="photos/assembly/assembly_6-1_oled_cable_to_board.jpg" width="260">
+
 2. Seat the board in the top shell. It is a tight fit. Line the USB port up with its opening at the rear of the shell
    and lower the board slowly. Wiggle the thumbstick to get it through, and use a tool if needed to ease the board past
    the side buttons. Once seated, the board fits snugly. Press each face button and the power button to check that the
    OLED wires don't get in their way.
+
+   <img src="photos/assembly/assembly_6-2_board_seated.jpg" width="260">
+
 3. Put the `Bumper` in its slot at the front.
 4. Peel the backing off the antenna and stick it to the inside of the right-hand wall of the bottom shell (right as you
    look down into it, with the trigger forward and the USB end at the rear).
 5. Plug the battery connector into `BT1` on the board.
+
+   <img src="photos/assembly/assembly_6-5_battery_connector.jpg" width="260">
+
 6. Gently route the battery wires under the wire guides. The guides are fragile, so don't force the wires. The antenna
    cable is stiff, so make sure it doesn't push into the trigger's space.
+
+   <img src="photos/assembly/assembly_6-6_battery_wires_routed.jpg" width="260">
+
 7. Fit the `BottomShell` over the board.
 8. From the bottom, drive the four M2 x 10 self-tapping screws through the head wells and board holes into the top-shell posts. Stop
    when the head seats. The screws form their own threads, so over-tightening strips them.
