@@ -85,6 +85,13 @@ There is also an R2-D2-themed carrying case that holds both controllers and four
   <em>Video: the case with both controllers packed (click to play)</em>
 </p>
 
+## Updating the firmware
+
+Open the [Snips Firmware Installer](https://punderworks.github.io/SnipsControllers/) in Chrome or Edge on a
+computer, switch the controller on, plug it in over USB-C and click **Install**. It installs the latest
+release and keeps the controller's droids, calibration and settings. Releases also carry the firmware
+images for flashing with `esptool` by hand.
+
 ## Estimated price
 
 This is yet to be determined since we're so early in the prototype stage, but the pricing will be fully transparent. We will likely try to bundle two controllers with an Amidala board, and hopefully close to at cost with a small donation to charity included.
@@ -100,7 +107,8 @@ This is yet to be determined since we're so early in the prototype stage, but th
 | [`shell/`](shell) | The 3D-printed controller shell (Fusion models, print files, assembly guide) |
 | [`case/`](case) | The carrying case |
 | [`assets/`](assets) | Photos and video of the built controllers |
-| [`scripts/`](scripts) | BOM/part-matching tooling |
+| [`installer/`](installer) | The web firmware installer, published to GitHub Pages with each release |
+| [`scripts/`](scripts) | BOM/part-matching tooling, firmware packaging for the installer |
 
 ## Development
 
