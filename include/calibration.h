@@ -48,6 +48,17 @@ class AnalogCalibration {
   // StickDeadzoneOptions.
   static int calibrateStickAxis(int raw, int min, int center, int max,
                                 int deadzonePercent);
+
+  // Stretches the stick's round gate onto a square, in place: the
+  // calibrated axes (calibrateStickAxis()) are each 100 straight out, but a
+  // full push into a corner only reaches about 71/71 (cos 45 degrees).
+  // Amidala's drive, tuned for remotes whose corners read full on both
+  // axes, then gave less throttle and much less turn in the corners. This
+  // scales (x, y) by its length over its larger axis, so a full push in any
+  // direction puts the larger axis at 100 and a corner at 100/100, keeping
+  // the direction; partway pushes scale the same way. Each result is
+  // clamped to -100..100, and an axis at 0 (inside the deadzone) stays 0.
+  static void squareStick(int *x, int *y);
 };
 
 // Guided two-step trigger calibration: release, then full pull.

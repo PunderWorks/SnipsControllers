@@ -1,5 +1,7 @@
 #include "calibration.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace {
@@ -80,6 +82,15 @@ int AnalogCalibration::calibrateStickAxis(int raw, int min, int center,
   const float percent =
       static_cast<float>(raw - center) / (center - min) * 100.0f;
   return clamp(roundToInt(percent), -100, 0);
+}
+
+void AnalogCalibration::squareStick(int *x, int *y) {
+  const int larger = std::max(std::abs(*x), std::abs(*y));
+  if (larger == 0) return;
+  const float scale =
+      std::hypot(static_cast<float>(*x), static_cast<float>(*y)) / larger;
+  *x = clamp(roundToInt(*x * scale), -100, 100);
+  *y = clamp(roundToInt(*y * scale), -100, 100);
 }
 
 void TriggerCalibrationFlow::confirmStep(int rawAdc) {
