@@ -5,19 +5,21 @@
 <h1 align="center">The Snips Controllers</h1>
 
 <p align="center">
-  Wireless handheld controllers for R2-D2 droid operation, built to work with the
-  <a href="https://github.com/thePunderWoman/Amidala">Amidala</a> control system and firmware.
+  Wireless handheld controllers for droid operation — designed to work natively with
+  <a href="https://github.com/PunderWorks/Amidala">Amidala</a>, and usable with any custom control system via an open wireless protocol.
 </p>
 
 <p align="center">
-  <a href="https://github.com/thePunderWoman/SnipsControllers/actions/workflows/ci.yml">
-    <img src="https://github.com/thePunderWoman/SnipsControllers/actions/workflows/ci.yml/badge.svg" alt="CI status">
+  <a href="https://github.com/PunderWorks/SnipsControllers/actions/workflows/ci.yml">
+    <img src="https://github.com/PunderWorks/SnipsControllers/actions/workflows/ci.yml/badge.svg" alt="CI status">
   </a>
 </p>
 
 <p align="center">
   <strong><a href="https://punderworks.github.io/SnipsControllers/">Install or update the firmware</a></strong>
   from your browser: no tools needed (see <a href="#updating-the-firmware">Updating the firmware</a>).
+  &middot;
+  <a href="https://punderworks.com/boards/snips/">Product &amp; interactive screen preview on PunderWorks</a>
 </p>
 
 <p align="center">
@@ -40,16 +42,20 @@ can be configured via Amidala to do whatever you prefer to do.
 
 ## What they offer
 
-Each Snips controller offers 6 face buttons, 2 side buttons on each side, 1 bumper
-button, and a precision hall effect analog trigger. They utilize standard thumbsticks
-and are specifically designed to work with either gulikit hall effect or tmr kits,
-making sure you have no stick drift over time.
+- **13 inputs per controller:** 6 face buttons, 4 side buttons, 1 bumper, thumbstick click, a Hall-effect analog trigger, and a GuliKit Hall-effect or TMR thumbstick (zero stick drift). With Amidala's single, double, long, and alt-button gestures, that's up to **52 programmable options per hand**.
+- **6-axis IMU:** Reports pitch, roll, and angular rates for motion-driven triggers or gestures.
+- **0.96" OLED & RGB Status LED:** Choose from four status layouts (*Status bars*, *Throttle first*, *Side gauges*, *Snips logo*), adjust screen and LED brightness, check live battery telemetry, and configure everything directly on the controller.
+- **Safety built in:** Entering the on-device menu neutralizes all controls (and keeps them locked until every button, stick, and trigger returns to rest after closing), low-battery protection triggers a 30-second safe shutdown at ≤5%, clean shutdown packets notify your droid immediately, and a hardware watchdog recovers from hangs.
+- **Cable-free diagnostics:** Read session uptime, link drops, longest outage, XBee `AI` association status, reset causes, and cumulative totals right on the screen at an event.
 
-Combining all buttons, including center stick, that's 13 button options per controller. Plus, through Amidala each button can support regular press, alt button press, double press, and long press. All told, you have currently up to **52** different programmable options per controller!
+## Documentation
 
-Each controller also has a small OLED screen just above the thumbsticks for as much
-info as you'd like to see, like power levels, which hand the controller is for, which
-droid, volume levels, etc.
+- **[Overview](docs/index.md)** — Full documentation map and feature summary
+- **[Getting Started](docs/getting-started.md)** — Flashing firmware, power gestures, calibration, self-tests, and pairing your first droid
+- **[User Guide](docs/user-guide.md)** — Controls, menu navigation, safety lockouts, screen layouts, LED codes, and battery/power management
+- **[Diagnostics & Troubleshooting](docs/diagnostics.md)** — On-device diagnostics pages, XBee `AI` codes, USB serial commands, and common fixes
+- **[Wireless Protocol](docs/wireless-protocol.md)** — The 17-byte uplink / 23-byte downlink format and transport specs for custom control systems
+- **[Assembly Guide](shell/v2.x/ASSEMBLY.md)** — Parts list and step-by-step hardware assembly
 
 ## Communication
 
@@ -107,7 +113,7 @@ This is yet to be determined since we're so early in the prototype stage, but th
 |---|---|
 | [`src/`](src) | ESP32-S3 firmware (PlatformIO) |
 | [`test/`](test) | Native unit tests (no hardware required) |
-| [`docs/`](docs) | The wireless protocol, for receivers |
+| [`docs/`](docs) | User guides, OLED screenshots, diagnostics reference, and wireless protocol |
 | [`PCB/`](PCB) | Stackup circuit design, KiCad layout, GPIO reference, and design notes |
 | [`shell/`](shell) | The 3D-printed controller shell (Fusion models, print files, assembly guide) |
 | [`case/`](case) | The carrying case |
