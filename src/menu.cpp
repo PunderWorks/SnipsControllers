@@ -32,6 +32,7 @@ const char *mainMenuItemLabel(MainMenuItem item) {
     case MainMenuItem::kSwitchDroid: return "Switch Droid";
     case MainMenuItem::kManageDroids: return "Manage Droids";
     case MainMenuItem::kDeviceInfo: return "Device Info";
+    case MainMenuItem::kDiagnostics: return "Diagnostics";
     case MainMenuItem::kPower: return "Power";
     case MainMenuItem::kDisplay: return "Display";
     case MainMenuItem::kCalibration: return "Calibration";
@@ -114,7 +115,8 @@ bool isLiveMenuScreen(MenuScreen screen) {
          screen == MenuScreen::kTriggerTest ||
          screen == MenuScreen::kMotionTest ||
          screen == MenuScreen::kManageDroidsScan ||
-         screen == MenuScreen::kBatteryStatus;
+         screen == MenuScreen::kBatteryStatus ||
+         screen == MenuScreen::kDiagnostics;
 }
 
 MainMenuItem MenuController::selectedMainMenuItem() const {
@@ -215,6 +217,12 @@ void MenuController::toggle() {
 
 void MenuController::onUp() {
   switch (screen_) {
+    case MenuScreen::kDiagnostics:
+      diagnosticsClearPending_ = false;
+      diagnosticsPageIndex_ =
+          wrapIndex(diagnosticsPageIndex_ - 1,
+                    static_cast<int>(DiagnosticsPage::kCount));
+      break;
     case MenuScreen::kMainMenu:
       mainMenuIndex_ = wrapIndex(mainMenuIndex_ - 1,
                                 static_cast<int>(MainMenuItem::kCount));
@@ -305,6 +313,12 @@ void MenuController::onUp() {
 
 void MenuController::onDown() {
   switch (screen_) {
+    case MenuScreen::kDiagnostics:
+      diagnosticsClearPending_ = false;
+      diagnosticsPageIndex_ =
+          wrapIndex(diagnosticsPageIndex_ + 1,
+                    static_cast<int>(DiagnosticsPage::kCount));
+      break;
     case MenuScreen::kMainMenu:
       mainMenuIndex_ = wrapIndex(mainMenuIndex_ + 1,
                                 static_cast<int>(MainMenuItem::kCount));
@@ -509,6 +523,7 @@ void MenuController::onBack() {
     case MenuScreen::kBatteryStatus:
     case MenuScreen::kForgetCellConfirm:
     case MenuScreen::kDeviceInfo:
+    case MenuScreen::kDiagnostics:
     case MenuScreen::kButtonTest:
     case MenuScreen::kStickTest:
     case MenuScreen::kTriggerTest:
@@ -533,6 +548,11 @@ void MenuController::enterMainMenuItem(MainMenuItem item) {
       break;
     case MainMenuItem::kDeviceInfo:
       screen_ = MenuScreen::kDeviceInfo;
+      break;
+    case MainMenuItem::kDiagnostics:
+      diagnosticsPageIndex_ = 0;
+      diagnosticsClearPending_ = false;
+      screen_ = MenuScreen::kDiagnostics;
       break;
     case MainMenuItem::kPower:
       powerMenuIndex_ = 0;
@@ -798,6 +818,18 @@ void MenuController::onEnter(int rawTrigger, int rawStickX, int rawStickY) {
     case MenuScreen::kDeviceInfo:
     case MenuScreen::kBatteryStatus:
       screen_ = parentMenuScreen(screen_);
+      break;
+
+    // Clear takes two presses, so a stray Enter can't wipe the record.
+    case MenuScreen::kDiagnostics:
+      if (selectedDiagnosticsPage() != DiagnosticsPage::kTotals) {
+        screen_ = parentMenuScreen(screen_);
+      } else if (diagnosticsClearPending_) {
+        diagnosticsClearPending_ = false;
+        diagnosticsClearConfirmed_ = true;
+      } else {
+        diagnosticsClearPending_ = true;
+      }
       break;
 
     // Like Factory Reset: Enter acts on the selected choice, and Cancel
@@ -1177,6 +1209,12 @@ bool MenuController::consumeFactoryResetConfirmed() {
 bool MenuController::consumeForgetCellConfirmed() {
   if (!forgetCellConfirmed_) return false;
   forgetCellConfirmed_ = false;
+  return true;
+}
+
+bool MenuController::consumeDiagnosticsClearConfirmed() {
+  if (!diagnosticsClearConfirmed_) return false;
+  diagnosticsClearConfirmed_ = false;
   return true;
 }
 
@@ -1798,6 +1836,16 @@ void renderMenuScreen(const MenuController &menu, ScreenBuffer *screen) {
       screen->setLine(2, line);
       std::snprintf(line, sizeof(line), "FW: %s", Firmware::kVersion);
       screen->setLine(3, line);
+      break;
+    }
+
+    case MenuScreen::kDiagnostics: {
+      const DiagnosticsView fallback;
+      DiagnosticsScreen::render(
+          menu.selectedDiagnosticsPage(),
+          menu.diagnosticsView() != nullptr ? *menu.diagnosticsView()
+                                            : fallback,
+          menu.diagnosticsClearPending(), screen);
       break;
     }
 

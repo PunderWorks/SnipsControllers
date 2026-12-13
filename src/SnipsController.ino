@@ -51,6 +51,8 @@
 #include "xbee_droid_link.h"
 #include "xbee_status.h"
 #include "xbee_watchdog.h"
+#include "diagnostics_log.h"
+#include "diagnostics_store.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
 // subsystem files under src/ + include/; this file just owns real
@@ -90,6 +92,10 @@ XbeeDroidLink xbeeLink(&xbeeControl);
 // Resets an XBee that's stopped answering or bringing downlinks (see
 // xbee_watchdog.h).
 XbeeWatchdog xbeeWatchdog;
+// Drops, resets and how sessions ended, for the Diagnostics menu screen
+// (diagnostics_log.h); the view is what that screen reads.
+DiagnosticsLog diagnosticsLog;
+DiagnosticsView diagnosticsView;
 EspNowLink espNowLink;
 BleLink bleLink;
 DroidLinks droidLinks;
@@ -304,6 +310,9 @@ void performGracefulShutdown(bool animate) {
   // What was counted this session, and the level the next power-on
   // compares with to tell whether it's the same cell (cell_learner.h).
   if (batteryGauge.started()) CellProfileStore::save(batteryGauge.profile());
+  // Marks this session as ended on purpose, so the next boot doesn't read
+  // the power-on as power lost (diagnostics_log.h).
+  DiagnosticsStore::saveSession(diagnosticsLog.shutdownRecord(millis()));
 
   FrameBuffer frame;
   if (animate) {
@@ -381,6 +390,52 @@ const char *resetReasonName(esp_reset_reason_t reason) {
   }
 }
 
+BootCause bootCauseFor(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return BootCause::kPowerOn;
+    case ESP_RST_SW: return BootCause::kSoftware;
+    case ESP_RST_PANIC: return BootCause::kPanic;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return BootCause::kWatchdog;
+    case ESP_RST_BROWNOUT: return BootCause::kBrownout;
+    default: return BootCause::kOther;
+  }
+}
+
+// Keeps the Diagnostics screen's view current, saves the records when
+// they're due, and reads the XBee's join status once a second while its
+// page is open.
+void updateDiagnostics(bool radioAsleep, bool secondTick, unsigned long now) {
+  diagnosticsLog.update(!radioAsleep && menuController.hasCurrentDroid(),
+                        droidConnected(now), droidLinks.activeType(), now);
+  if (menuController.consumeDiagnosticsClearConfirmed()) {
+    diagnosticsLog.clear();
+    Serial.println("Diagnostics cleared.");
+  }
+  if (diagnosticsLog.consumeSaveDue(now)) {
+    DiagnosticsStore::saveSession(diagnosticsLog.current(now));
+  }
+  if (diagnosticsLog.consumeTotalsSaveDue()) {
+    DiagnosticsStore::saveTotals(diagnosticsLog.totals());
+  }
+
+  if (menuController.currentScreen() != MenuScreen::kDiagnostics) return;
+  diagnosticsView.session = diagnosticsLog.current(now);
+  diagnosticsView.previous = diagnosticsLog.previous();
+  diagnosticsView.previousEnd = diagnosticsLog.previousEnd();
+  diagnosticsView.totals = diagnosticsLog.totals();
+  diagnosticsView.xbeeFitted = xbeeControl.present();
+  if (secondTick && menuController.selectedDiagnosticsPage() ==
+                        DiagnosticsPage::kXbee) {
+    uint8_t length = 0;
+    diagnosticsView.xbeeAiKnown =
+        xbeeControl.present() && !xbeeLink.sleepRequested() &&
+        xbeeControl.queryRaw("AI", &diagnosticsView.xbeeAi, 1, &length, 30) &&
+        length == 1;
+  }
+}
+
 // "battery" command: one fresh VSYS reading, raw and calibrated, next to
 // what the display shows, to compare with a multimeter on the cell.
 void printBatteryReading() {
@@ -447,6 +502,7 @@ void checkXbeeWatchdog(bool radioAsleep, unsigned long now) {
                     XbeeWatchdog::reasonText(reason));
       xbeeControl.resetModule();
       xbeeWatchdog.onReset(reason, now);
+      diagnosticsLog.onXbeeReset(reason);
       return;
     }
   }
@@ -645,6 +701,11 @@ void setup() {
   Serial.printf("Snips Controller %s, firmware %s (%s), reset: %s\n",
                 PinAssignment::kBoardName, Firmware::kVersion,
                 Firmware::kCommit, resetReasonName(esp_reset_reason()));
+  // The session saved last is the one before this; the reset reason says
+  // how it ended (diagnostics_log.h).
+  diagnosticsLog.begin(DiagnosticsStore::loadSession(),
+                       DiagnosticsStore::loadTotals(),
+                       bootCauseFor(esp_reset_reason()), millis());
   Serial.println(!currentSensePresent ? "Current sense: not fitted"
                  : batteryGauge.started()
                      ? "Current sense: INA226 found"
@@ -716,6 +777,7 @@ void setup() {
   powerManager.setConfig(powerConfig);
   menuController.setPowerConfig(&powerConfig);
   menuController.setBatteryStatus(&batteryStatus);
+  menuController.setDiagnosticsView(&diagnosticsView);
 
   // If the IMU doesn't answer, motion just never counts as activity — no
   // special-casing needed elsewhere.
@@ -959,6 +1021,7 @@ void loop() {
     Serial.println("Factory reset: calibration cleared.");
     // The learned cell too; the save-due check in loop() stores it.
     batteryGauge.forget();
+    diagnosticsLog.clear();
   }
 
   if (menuController.consumeForgetCellConfirmed()) {
@@ -974,6 +1037,7 @@ void loop() {
   }
   if (menuController.consumeCurrentDroidChanged()) {
     DroidPersistence::saveCurrent(menuController.currentDroidName());
+    diagnosticsLog.onDroidChanged();
   }
 
   // Moves a Find Droid scan along (a no-op otherwise).
@@ -1235,6 +1299,8 @@ void loop() {
   }
 
   checkXbeeWatchdog(radioAsleep, now);
+  updateDiagnostics(radioAsleep,
+                    now - lastTelemetryLogMs >= kTelemetryLogIntervalMs, now);
 
   // Feed the status screen every tick — cheap, and keeps its next
   // refresh (below) always showing current data.
@@ -1279,6 +1345,8 @@ void loop() {
       signalDbm = rssiDbm;
       signalKnown = true;
     }
+    diagnosticsLog.onBatteryMillivolts(
+        static_cast<int>(batteryStatus.volts * 1000.0f));
 
     // Battery color, blinking while no droid is connected or the battery
     // is low (see status_led.h). Every blink uses the low-battery

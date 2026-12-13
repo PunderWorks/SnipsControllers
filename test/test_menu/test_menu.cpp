@@ -199,9 +199,10 @@ void test_down_cycles_through_every_main_menu_item_in_order() {
   openMenu(&menu);
   const MainMenuItem order[] = {
       MainMenuItem::kSwitchDroid, MainMenuItem::kManageDroids,
-      MainMenuItem::kDeviceInfo,  MainMenuItem::kPower,
-      MainMenuItem::kDisplay,     MainMenuItem::kCalibration,
-      MainMenuItem::kTests,       MainMenuItem::kFactoryReset,
+      MainMenuItem::kDeviceInfo,  MainMenuItem::kDiagnostics,
+      MainMenuItem::kPower,       MainMenuItem::kDisplay,
+      MainMenuItem::kCalibration, MainMenuItem::kTests,
+      MainMenuItem::kFactoryReset,
   };
   TEST_ASSERT_EQUAL_INT(static_cast<int>(MainMenuItem::kCount),
                         sizeof(order) / sizeof(order[0]));
@@ -1616,6 +1617,8 @@ void test_main_menu_item_labels() {
                            mainMenuItemLabel(MainMenuItem::kManageDroids));
   TEST_ASSERT_EQUAL_STRING("Device Info",
                            mainMenuItemLabel(MainMenuItem::kDeviceInfo));
+  TEST_ASSERT_EQUAL_STRING("Diagnostics",
+                           mainMenuItemLabel(MainMenuItem::kDiagnostics));
   TEST_ASSERT_EQUAL_STRING("Power", mainMenuItemLabel(MainMenuItem::kPower));
   TEST_ASSERT_EQUAL_STRING("Display", mainMenuItemLabel(MainMenuItem::kDisplay));
   TEST_ASSERT_EQUAL_STRING("Calibration",
@@ -2083,6 +2086,7 @@ void test_only_the_input_test_screens_are_live() {
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kTriggerTest));
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kMotionTest));
   TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kBatteryStatus));
+  TEST_ASSERT_TRUE(isLiveMenuScreen(MenuScreen::kDiagnostics));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kButtonTest));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kPowerConfig));
   TEST_ASSERT_FALSE(isLiveMenuScreen(MenuScreen::kMainMenu));
@@ -3478,6 +3482,99 @@ void test_render_device_info_mac() {
 }
 
 
+// ---- Diagnostics ------------------------------------------------------------
+
+namespace {
+
+void openDiagnostics(MenuController *menu) {
+  selectMainMenuItem(menu, MainMenuItem::kDiagnostics);
+  menu->onEnter(0, 0, 0);
+}
+
+}  // namespace
+
+void test_diagnostics_opens_on_the_first_page() {
+  MenuController menu;
+  openDiagnostics(&menu);
+  TEST_ASSERT_TRUE(MenuScreen::kDiagnostics == menu.currentScreen());
+  TEST_ASSERT_TRUE(DiagnosticsPage::kSession == menu.selectedDiagnosticsPage());
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu ==
+                   parentMenuScreen(MenuScreen::kDiagnostics));
+}
+
+void test_diagnostics_up_down_page_and_wrap() {
+  MenuController menu;
+  openDiagnostics(&menu);
+  menu.onDown();
+  TEST_ASSERT_TRUE(DiagnosticsPage::kXbee == menu.selectedDiagnosticsPage());
+  menu.onUp();
+  menu.onUp();
+  TEST_ASSERT_TRUE(DiagnosticsPage::kTotals == menu.selectedDiagnosticsPage());
+  menu.onDown();
+  TEST_ASSERT_TRUE(DiagnosticsPage::kSession == menu.selectedDiagnosticsPage());
+}
+
+void test_diagnostics_enter_goes_back_except_on_totals() {
+  MenuController menu;
+  openDiagnostics(&menu);
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kMainMenu == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.consumeDiagnosticsClearConfirmed());
+}
+
+void test_diagnostics_clear_takes_two_presses() {
+  MenuController menu;
+  openDiagnostics(&menu);
+  menu.onUp();  // totals
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kDiagnostics == menu.currentScreen());
+  TEST_ASSERT_TRUE(menu.diagnosticsClearPending());
+  TEST_ASSERT_FALSE(menu.consumeDiagnosticsClearConfirmed());
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_FALSE(menu.diagnosticsClearPending());
+  TEST_ASSERT_TRUE(menu.consumeDiagnosticsClearConfirmed());
+  TEST_ASSERT_FALSE(menu.consumeDiagnosticsClearConfirmed());
+  TEST_ASSERT_TRUE(MenuScreen::kDiagnostics == menu.currentScreen());
+}
+
+void test_diagnostics_paging_or_leaving_cancels_clear() {
+  MenuController menu;
+  openDiagnostics(&menu);
+  menu.onUp();
+  menu.onEnter(0, 0, 0);
+  menu.onDown();
+  menu.onUp();
+  TEST_ASSERT_FALSE(menu.diagnosticsClearPending());
+  menu.onEnter(0, 0, 0);
+  menu.onBack();
+  // Back on the main menu, still on Diagnostics: open it again.
+  menu.onEnter(0, 0, 0);
+  TEST_ASSERT_TRUE(MenuScreen::kDiagnostics == menu.currentScreen());
+  TEST_ASSERT_FALSE(menu.diagnosticsClearPending());
+  TEST_ASSERT_TRUE(DiagnosticsPage::kSession == menu.selectedDiagnosticsPage());
+}
+
+void test_render_diagnostics_from_the_view() {
+  MenuController menu;
+  ScreenBuffer screen;
+  openDiagnostics(&menu);
+  // No view set yet: empty records.
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("This session     1/4", screen.line(0));
+  TEST_ASSERT_EQUAL_STRING("Drops: 0", screen.line(3));
+
+  DiagnosticsView view;
+  view.session.drops = 4;
+  menu.setDiagnosticsView(&view);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Drops: 4", screen.line(3));
+
+  menu.onUp();
+  menu.onEnter(0, 0, 0);
+  renderMenuScreen(menu, &screen);
+  TEST_ASSERT_EQUAL_STRING("Enter again: clear", screen.line(7));
+}
+
 // ---- Bluetooth droids (#165) ----------------------------------------------
 
 namespace {
@@ -3916,5 +4013,11 @@ int main(int argc, char **argv) {
   RUN_TEST(test_switch_to_a_bluetooth_droid);
   RUN_TEST(test_droid_options_rows_by_link);
   RUN_TEST(test_render_device_info_mac);
+  RUN_TEST(test_diagnostics_opens_on_the_first_page);
+  RUN_TEST(test_diagnostics_up_down_page_and_wrap);
+  RUN_TEST(test_diagnostics_enter_goes_back_except_on_totals);
+  RUN_TEST(test_diagnostics_clear_takes_two_presses);
+  RUN_TEST(test_diagnostics_paging_or_leaving_cancels_clear);
+  RUN_TEST(test_render_diagnostics_from_the_view);
   return UNITY_END();
 }
