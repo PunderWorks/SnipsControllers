@@ -102,12 +102,15 @@ jobs:
         run: |
           tag="${{ steps.release.outputs.tag }}"
           version=$(python3 -c "import json; print(json.load(open('_site/firmware/manifest.json'))['version'])")
-          mkdir -p assets
+          # Staged outside the checkout: the repo has its own assets/ (photos),
+          # and a glob over that attached them to v1.2.0.
+          staging="$RUNNER_TEMP/release-images"
+          mkdir -p "$staging"
           for f in _site/firmware/"$version"/*.bin; do
-            cp "$f" "assets/snips-$version-$(basename "$f")"
+            cp "$f" "$staging/snips-$version-$(basename "$f")"
           done
-          cp _site/firmware/manifest.json "assets/snips-$version-manifest.json"
-          gh release upload "$tag" assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          cp _site/firmware/manifest.json "$staging/snips-$version-manifest.json"
+          gh release upload "$tag" "$staging"/* --repo "$GITHUB_REPOSITORY" --clobber
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
