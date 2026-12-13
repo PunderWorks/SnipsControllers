@@ -86,8 +86,9 @@ Pro Tip: If you can print with support filament as the support interface, you'll
 5. **Antenna.** Press the antenna's U.FL plug gently onto the XBee's U.FL connector. On a board without an XBee, plug it
    into the ESP32's U.FL connector on the top side instead. ESP-NOW support is planned but the firmware doesn't have it
    yet, so a controller without an XBee can't talk to a droid until then.
-6. **Flash and test.** Flash the firmware over USB with `pio run -t upload`. To force download mode, hold `SW_BOOT1` while
-   pressing the power button. Connect the OLED with its cable and check that the screen shows. Before closing the shell,
+6. **Flash and test.** Switch the board on, plug it in over USB-C and install the latest firmware with the
+   [Snips Firmware Installer](https://punderworks.github.io/SnipsControllers/) in Chrome or Edge (or build and flash it
+   with `pio run -t upload`). If it won't connect, force download mode: hold `SW_BOOT1` while pressing the power button. Connect the OLED with its cable and check that the screen shows. Before closing the shell,
    run Button Test and Stick Test from the menu.
 
 ### 2. Battery contacts (bottom shell)

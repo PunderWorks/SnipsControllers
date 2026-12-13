@@ -16,6 +16,11 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://punderworks.github.io/SnipsControllers/">Install or update the firmware</a></strong>
+  from your browser: no tools needed (see <a href="#updating-the-firmware">Updating the firmware</a>).
+</p>
+
+<p align="center">
   <img src="assets/snips-assembled.jpg" alt="A pair of assembled Snips controllers in grey printed shells, each with a thumbstick, six numbered buttons, an OLED screen and a wrist strap" width="600">
 </p>
 
