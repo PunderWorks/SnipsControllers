@@ -1,8 +1,12 @@
+---
+title: Wireless Protocol
+order: 40
+description: Over-the-air packet formats and XBee, ESP-NOW, and Bluetooth LE transport protocols for integrating Snips Controllers with Amidala or any custom receiver.
+---
+
 # Snips wireless protocol
 
-This is what a Snips controller sends and expects back over the air, for anyone writing a receiver: droid
-firmware, a bridge board, anything that wants Snips input. Amidala's XBee receiver is one; nothing here is
-specific to it.
+Snips is designed to work out of the box with Amidala, and its open wireless protocol lets anyone integrate Snips with a custom droid firmware, bridge board, or robotics receiver. This document specifies everything a Snips controller sends and expects back over the air; nothing here is specific to Amidala.
 
 A controller talks to one droid at a time, over one of these links (picked per droid in Manage Droids):
 

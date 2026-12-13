@@ -84,8 +84,8 @@ Pro Tip: If you can print with support filament as the support interface, you'll
    <img src="photos/assembly/assembly_1-4_oled_cable.jpg" width="260">
 
 5. **Antenna.** Press the antenna's U.FL plug gently onto the XBee's U.FL connector. On a board without an XBee, plug it
-   into the ESP32's U.FL connector on the top side instead. ESP-NOW support is planned but the firmware doesn't have it
-   yet, so a controller without an XBee can't talk to a droid until then.
+   into the ESP32's U.FL connector on the top side instead — **ESP-NOW** and **Bluetooth LE** work out of the box without
+   an XBee carrier, while the XBee carrier is needed for Zigbee networks.
 6. **Flash and test.** Switch the board on, plug it in over USB-C and install the latest firmware with the
    [Snips Firmware Installer](https://punderworks.github.io/SnipsControllers/) in Chrome or Edge (or build and flash it
    with `pio run -t upload`). If it won't connect, force download mode: hold `SW_BOOT1` while pressing the power button. Connect the OLED with its cable and check that the screen shows. Before closing the shell,
@@ -221,9 +221,8 @@ If you want a wrist strap, put it on now, while the bottom shell is open.
 
 1. Charge the cells before first use. Put a cell in with + toward the rear (palm) end. Hook the `BatteryPanel`'s tabs under the pads at the front of the
    bay, then close the panel.
-2. Press the power button. Run Stick Calibration and Trigger Calibration from the menu, then Trigger Test and Motion
-   Test.
-3. Pair the controller with your droid in Amidala.
+2. Press the power button to turn the controller on, then double-press the power button to open the menu.
+3. Follow the **[Getting Started guide](../../docs/getting-started.md)** to run **Stick Calibration**, **Trigger Calibration**, and the **Tests** menu, then pair the controller with your droid (Amidala or any custom receiver).
 
 ## Pouch-cell variant
 
