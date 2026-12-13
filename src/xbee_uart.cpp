@@ -87,6 +87,18 @@ void XbeeUart::writeFrame(const uint8_t *frameData, uint16_t length) {
   Serial1.write(XbeeFrame::computeChecksum(frameData, length));
 }
 
+void XbeeUart::pulseReset() {
+  if (!present_) return;
+  // Open drain: drive low, then release to the carrier's pull-up. Digi asks
+  // for at least 50 ns; a millisecond is plenty.
+  digitalWrite(PinAssignment::kXbeeReset, LOW);
+  pinMode(PinAssignment::kXbeeReset, OUTPUT);
+  delay(1);
+  pinMode(PinAssignment::kXbeeReset, INPUT);
+  while (Serial1.available() > 0) Serial1.read();
+  reader_.reset();
+}
+
 void XbeeUart::setBaud(uint32_t baud) {
   Serial1.flush();
   Serial1.updateBaudRate(baud);

@@ -41,6 +41,10 @@ class XbeeUart : public XbeeLink, public XbeeUartPort {
   bool enterCommandMode() override;
   bool commandModeLine(const char *line) override;
 
+  // Pulls RESET low briefly, the same as a power cycle for the module, and
+  // drops whatever it had half-sent. No-op with no XBee found at boot.
+  void pulseReset();
+
  private:
   bool readLine(char *out, size_t capacity, unsigned long timeoutMs);
 

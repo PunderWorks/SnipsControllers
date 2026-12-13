@@ -80,6 +80,10 @@ class XbeeControl : public XbeeTransport, public XbeeRoleTransport {
   }
   XbeeApi::UplinkStats takeUplinkStats() { return api_.takeUplinkStats(); }
 
+  // Hardware reset over the carrier's RESET pin, for XbeeWatchdog
+  // (xbee_watchdog.h). The module keeps its saved settings and rejoins.
+  void resetModule() { link_.pulseReset(); }
+
  private:
   // Logs why an AT command in the droid switch failed (see
   // XbeeApi::describeLastFailure()) and passes the result through.
