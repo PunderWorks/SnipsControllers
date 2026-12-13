@@ -888,12 +888,15 @@ void loop() {
   // unit's own calibration.
   const int triggerPercent =
       AnalogCalibration::calibrateTrigger(rawTrigger, calibrationData);
-  const int stickXPercent = AnalogCalibration::calibrateStickAxis(
+  int stickXPercent = AnalogCalibration::calibrateStickAxis(
       rawStickX, calibrationData.stickXMin, calibrationData.stickXCenter,
       calibrationData.stickXMax, calibrationData.stickDeadzonePercent);
-  const int stickYPercent = AnalogCalibration::calibrateStickAxis(
+  int stickYPercent = AnalogCalibration::calibrateStickAxis(
       rawStickY, calibrationData.stickYMin, calibrationData.stickYCenter,
       calibrationData.stickYMax, calibrationData.stickDeadzonePercent);
+  // A full corner reads 100/100, not 71/71, for the droid and for Stick
+  // Test alike (see squareStick()).
+  AnalogCalibration::squareStick(&stickXPercent, &stickYPercent);
   menuController.updateTriggerReading(rawTrigger, triggerPercent);
 
   bool justPressed[Buttons::kCount] = {};

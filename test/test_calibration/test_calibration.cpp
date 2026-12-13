@@ -307,6 +307,76 @@ void test_stick_flow_sides_with_enough_range_counts_each_side() {
   TEST_ASSERT_EQUAL_INT(4, flow.sidesWithEnoughRange());
 }
 
+// ---- squareStick ----------------------------------------------------------
+
+namespace {
+
+void squared(int x, int y, int *outX, int *outY) {
+  *outX = x;
+  *outY = y;
+  AnalogCalibration::squareStick(outX, outY);
+}
+
+}  // namespace
+
+// The event bug: a full push into a corner of the round gate read 71/71,
+// so the droid got less throttle and much less turn there.
+void test_square_stick_full_corner_reads_full_on_both_axes() {
+  int x, y;
+  squared(71, 71, &x, &y);
+  TEST_ASSERT_EQUAL_INT(100, x);
+  TEST_ASSERT_EQUAL_INT(100, y);
+  squared(-71, 71, &x, &y);
+  TEST_ASSERT_EQUAL_INT(-100, x);
+  TEST_ASSERT_EQUAL_INT(100, y);
+  squared(71, -71, &x, &y);
+  TEST_ASSERT_EQUAL_INT(100, x);
+  TEST_ASSERT_EQUAL_INT(-100, y);
+  squared(-71, -71, &x, &y);
+  TEST_ASSERT_EQUAL_INT(-100, x);
+  TEST_ASSERT_EQUAL_INT(-100, y);
+}
+
+void test_square_stick_straight_out_is_unchanged() {
+  int x, y;
+  squared(100, 0, &x, &y);
+  TEST_ASSERT_EQUAL_INT(100, x);
+  TEST_ASSERT_EQUAL_INT(0, y);
+  squared(0, -100, &x, &y);
+  TEST_ASSERT_EQUAL_INT(0, x);
+  TEST_ASSERT_EQUAL_INT(-100, y);
+  squared(0, 40, &x, &y);
+  TEST_ASSERT_EQUAL_INT(0, x);
+  TEST_ASSERT_EQUAL_INT(40, y);
+}
+
+void test_square_stick_centered_stays_zero() {
+  int x, y;
+  squared(0, 0, &x, &y);
+  TEST_ASSERT_EQUAL_INT(0, x);
+  TEST_ASSERT_EQUAL_INT(0, y);
+}
+
+void test_square_stick_partway_keeps_direction_and_scales_alike() {
+  int x, y;
+  // Halfway into a corner: the larger axis reads the push's length.
+  squared(35, 35, &x, &y);
+  TEST_ASSERT_EQUAL_INT(49, x);
+  TEST_ASSERT_EQUAL_INT(49, y);
+  // Full push at about 27 degrees off straight up: (45, 89) on the circle.
+  squared(45, 89, &x, &y);
+  TEST_ASSERT_EQUAL_INT(50, x);
+  TEST_ASSERT_EQUAL_INT(100, y);
+}
+
+void test_square_stick_clamps_a_corner_past_the_circle() {
+  // A gate a little wider than the calibrated circle in the corners.
+  int x, y;
+  squared(80, 80, &x, &y);
+  TEST_ASSERT_EQUAL_INT(100, x);
+  TEST_ASSERT_EQUAL_INT(100, y);
+}
+
 int main(int argc, char **argv) {
   UNITY_BEGIN();
   RUN_TEST(test_trigger_at_min_is_zero_percent);
@@ -347,5 +417,10 @@ int main(int argc, char **argv) {
   RUN_TEST(test_stick_flow_confirm_done_rejects_partial_range);
   RUN_TEST(test_stick_flow_has_enough_range_reflects_all_four_sides);
   RUN_TEST(test_stick_flow_sides_with_enough_range_counts_each_side);
+  RUN_TEST(test_square_stick_full_corner_reads_full_on_both_axes);
+  RUN_TEST(test_square_stick_straight_out_is_unchanged);
+  RUN_TEST(test_square_stick_centered_stays_zero);
+  RUN_TEST(test_square_stick_partway_keeps_direction_and_scales_alike);
+  RUN_TEST(test_square_stick_clamps_a_corner_past_the_circle);
   return UNITY_END();
 }

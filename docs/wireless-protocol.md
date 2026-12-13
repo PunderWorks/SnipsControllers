@@ -28,7 +28,7 @@ stick changes (no closer than 25 ms apart).
 | 0-1 | Button mask | Bit *n* set = button *n* held. 0 Macro1, 1 Macro2, 2 Macro3, 3 Macro4, 4 Macro5, 5 Macro6, 6 Bumper, 7 Stick click, 8 Left up, 9 Left down, 10 Right up, 11 Right down |
 | 2 | Trigger | 0-100 |
 | 3 | Stick X | Signed, -100..100. Positive is physically left |
-| 4 | Stick Y | Signed, -100..100. Positive is up |
+| 4 | Stick Y | Signed, -100..100. Positive is up. X and Y cover a square: a full push into a corner reads ±100 on both, not ±71 (firmware 1.2.1 and later) |
 | 5 | Battery | 0-100 |
 | 6 | Charge state | 0 done or not charging, 1 charging, 2 recoverable fault, 3 latched fault |
 | 7 | Flags | Bit 0: shutting down. Set on the last few uplinks before the controller powers off, so the receiver can mark it gone at once |
