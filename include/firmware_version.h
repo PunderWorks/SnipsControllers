@@ -6,7 +6,7 @@
 //          uplink/downlink packet format, a persisted layout).
 //   MINOR: a new feature.
 //   PATCH: a fix.
-#define FIRMWARE_SEMVER "1.2.0"
+#define FIRMWARE_SEMVER "1.2.1"
 
 // scripts/firmware_version.py defines these for the esp32s3 build:
 // FIRMWARE_COMMIT is the short commit hash, and FIRMWARE_DIRTY is set when
