@@ -10,6 +10,7 @@
 #include "droid_link.h"
 #include "droid_scan.h"
 #include "droid_switcher.h"
+#include "diagnostics_screen.h"
 #include "input_test_screens.h"
 #include "motion_test.h"
 
@@ -49,6 +50,8 @@ enum class MenuScreen {
   kBatteryStatus,
   kForgetCellConfirm,
   kDeviceInfo,
+  // Pages of what went wrong, this session and before (diagnostics_screen.h).
+  kDiagnostics,
   kButtonTest,
   kStickTest,
   kTriggerTest,
@@ -62,6 +65,7 @@ enum class MainMenuItem {
   kSwitchDroid = 0,
   kManageDroids,
   kDeviceInfo,
+  kDiagnostics,
   kPower,
   kDisplay,
   kCalibration,
@@ -391,6 +395,23 @@ class MenuController {
   }
   const BatteryStatus *batteryStatus() const { return batteryStatus_; }
 
+  // Diagnostics shows an externally-owned DiagnosticsView that
+  // SnipsController.ino refreshes — set once at boot. May be left null
+  // (the pages then show empty records). Up/Down move between pages; Enter
+  // goes back, except on the totals page, where it asks to clear and a
+  // second Enter confirms (Up/Down or Back cancel).
+  void setDiagnosticsView(const DiagnosticsView *view) {
+    diagnosticsView_ = view;
+  }
+  const DiagnosticsView *diagnosticsView() const { return diagnosticsView_; }
+  DiagnosticsPage selectedDiagnosticsPage() const {
+    return static_cast<DiagnosticsPage>(diagnosticsPageIndex_);
+  }
+  bool diagnosticsClearPending() const { return diagnosticsClearPending_; }
+  // True once after Clear is confirmed: SnipsController.ino clears its
+  // DiagnosticsLog.
+  bool consumeDiagnosticsClearConfirmed();
+
   // Power Config edits an externally-owned PowerConfig rather than
   // duplicating its state here — set once at boot, same pattern as
   // setStatusLayout(). May be left null (the menu screen then just
@@ -485,6 +506,11 @@ class MenuController {
   bool factoryResetConfirmed_ = false;
   bool forgetCellConfirmed_ = false;
   const BatteryStatus *batteryStatus_ = nullptr;
+
+  const DiagnosticsView *diagnosticsView_ = nullptr;
+  int diagnosticsPageIndex_ = 0;
+  bool diagnosticsClearPending_ = false;
+  bool diagnosticsClearConfirmed_ = false;
 
   int lastTestedButtonIndex_ = -1;
 
