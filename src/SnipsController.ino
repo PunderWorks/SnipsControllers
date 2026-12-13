@@ -50,6 +50,7 @@
 #include "xbee_control.h"
 #include "xbee_droid_link.h"
 #include "xbee_status.h"
+#include "xbee_watchdog.h"
 
 // Pure entry point — wiring only. All real logic lives in dedicated
 // subsystem files under src/ + include/; this file just owns real
@@ -86,6 +87,9 @@ XbeeControl xbeeControl;
 // The radios a droid can be reached over; only the active one is on (see
 // droid_link.h).
 XbeeDroidLink xbeeLink(&xbeeControl);
+// Resets an XBee that's stopped answering or bringing downlinks (see
+// xbee_watchdog.h).
+XbeeWatchdog xbeeWatchdog;
 EspNowLink espNowLink;
 BleLink bleLink;
 DroidLinks droidLinks;
@@ -408,6 +412,46 @@ void printBatteryReading() {
       profile.chainLowPercent);
 }
 
+// Probes and resets the XBee when downlinks stop (see xbee_watchdog.h).
+// The probe blocks up to 300 ms, but only while no droid is heard anyway.
+void checkXbeeWatchdog(bool radioAsleep, unsigned long now) {
+  const bool watching = xbeeControl.present() &&
+                        droidLinks.activeType() == DroidLinkType::kXbee &&
+                        !radioAsleep && menuController.hasCurrentDroid();
+  const XbeeWatchdogAction action =
+      xbeeWatchdog.update(watching, droidConnected(now), now);
+  switch (action) {
+    case XbeeWatchdogAction::kNone:
+      return;
+    case XbeeWatchdogAction::kProbe: {
+      uint8_t ai = 0;
+      uint8_t length = 0;
+      const bool answered =
+          xbeeControl.queryRaw("AI", &ai, 1, &length, 300) && length == 1;
+      xbeeWatchdog.onProbeResult(answered, now);
+      if (answered) {
+        Serial.printf("XBee watchdog: no downlinks, AI %02X: %s\n", ai,
+                      XbeeStatus::associationText(ai));
+      } else {
+        Serial.println("XBee watchdog: no downlinks, XBee not answering.");
+      }
+      return;
+    }
+    case XbeeWatchdogAction::kResetUnresponsive:
+    case XbeeWatchdogAction::kResetSilent: {
+      const XbeeResetReason reason =
+          action == XbeeWatchdogAction::kResetUnresponsive
+              ? XbeeResetReason::kUnresponsive
+              : XbeeResetReason::kSilent;
+      Serial.printf("XBee watchdog: resetting the XBee (%s).\n",
+                    XbeeWatchdog::reasonText(reason));
+      xbeeControl.resetModule();
+      xbeeWatchdog.onReset(reason, now);
+      return;
+    }
+  }
+}
+
 // "xbee" command: why a droid shows "Searching...". AI says whether the
 // radio joined and, if not, why (see xbee_status.h); CH 0 and MY FFFE also
 // mean not joined. ID is the PAN this controller is set to, OP the one it's
@@ -433,6 +477,9 @@ void printXbeeStatus() {
                 digitalRead(PinAssignment::kXbeeCts) == LOW ? "low (ready)"
                                                             : "high (not ready)",
                 xbeeLink.sleepRequested() ? "high" : "low");
+  Serial.printf("XBee watchdog resets: %u (last: %s)\n",
+                static_cast<unsigned>(xbeeWatchdog.resetCount()),
+                XbeeWatchdog::reasonText(xbeeWatchdog.lastResetReason()));
   uint8_t ai = 0;
   uint8_t length = 0;
   // A full second, well past any AT reply, so a slow answer still shows.
@@ -1186,6 +1233,8 @@ void loop() {
       if (debugLogEnabled) Serial.println("Downlink packet received.");
     }
   }
+
+  checkXbeeWatchdog(radioAsleep, now);
 
   // Feed the status screen every tick — cheap, and keeps its next
   // refresh (below) always showing current data.
