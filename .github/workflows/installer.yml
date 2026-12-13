@@ -38,7 +38,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       # The page and the packaging script come from main, whatever the event.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
 
@@ -58,19 +58,19 @@ jobs:
 
       - name: Check out the release
         if: steps.release.outputs.tag != ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.release.outputs.tag }}
           path: release
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.release.outputs.tag != ''
         with:
           python-version: "3.11"
 
       - name: Cache PlatformIO
         if: steps.release.outputs.tag != ''
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/pip
