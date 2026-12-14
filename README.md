@@ -15,27 +15,12 @@
   </a>
 </p>
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <a href="https://www.pcbway.com/project/shareproject/Snips_Controllers_Tiny_controllers_for_your_controlling_a_droid_80f3f5b7.html">
-          <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="Snips V2 board from PCBWay">
-        </a>
-        <br>
-        <strong>Snips V2 board</strong>
-      </td>
-      <td align="center">
-        <a href="https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html">
-          <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="XBee carrier board from PCBWay">
-        </a>
-        <br>
-        <strong>XBee carrier board</strong>
-      </td>
-    </tr>
-  </table>
-  <p>Each controller needs one of each.</p>
-</div>
+<p align="center">
+  <a href="https://www.pcbway.com/project/shareproject/Snips_Controllers_Tiny_controllers_for_your_controlling_a_droid_80f3f5b7.html"><img src="https://img.shields.io/badge/Order_on_PCBWay-Snips_V2_board-1f8f4e" alt="Order the Snips V2 board on PCBWay"></a>
+  <a href="https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html"><img src="https://img.shields.io/badge/Order_on_PCBWay-XBee_carrier_board-1f8f4e" alt="Order the XBee carrier board on PCBWay"></a>
+  <br>
+  <sub>Each controller needs one of each.</sub>
+</p>
 
 <p align="center">
   <strong><a href="https://punderworks.github.io/SnipsControllers/">Install or update the firmware</a></strong>

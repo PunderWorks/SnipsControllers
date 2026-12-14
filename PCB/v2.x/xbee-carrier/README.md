@@ -3,9 +3,7 @@
 A 2-layer castellated daughter board that puts a Digi XBee 3 PRO Micro on the V2 controller's underside. It is optional, and V2 runs without it. The mating footprint on V2 is `U_XBEE1`, `XBee_Carrier_Castellated`.
 
 <p align="center">
-  <a href="https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html">
-    <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="PCB from PCBWay">
-  </a>
+  <a href="https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html"><img src="https://img.shields.io/badge/Order_on_PCBWay-XBee_carrier_board-1f8f4e" alt="Order the XBee carrier board on PCBWay"></a>
 </p>
 
 <p align="center">
