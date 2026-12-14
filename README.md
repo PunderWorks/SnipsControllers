@@ -15,6 +15,28 @@
   </a>
 </p>
 
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <a href="https://www.pcbway.com/project/shareproject/Snips_Controllers_Tiny_controllers_for_your_controlling_a_droid_80f3f5b7.html">
+          <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="Snips V2 board from PCBWay">
+        </a>
+        <br>
+        <strong>Snips V2 board</strong>
+      </td>
+      <td align="center">
+        <a href="https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html">
+          <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="XBee carrier board from PCBWay">
+        </a>
+        <br>
+        <strong>XBee carrier board</strong>
+      </td>
+    </tr>
+  </table>
+  <p>Each controller needs one of each.</p>
+</div>
+
 <p align="center">
   <strong><a href="https://punderworks.github.io/SnipsControllers/">Install or update the firmware</a></strong>
   from your browser: no tools needed (see <a href="#updating-the-firmware">Updating the firmware</a>).
@@ -61,7 +83,9 @@ can be configured via Amidala to do whatever you prefer to do.
 
 These controllers are designed to work with Xbee3 modules for long distance secure
 communication, but also, since they are powered by ESP32-S3-MINI-1U modules, they also
-support ESP-NOW and Bluetooth LE, with no XBee needed. Each saved droid has its own
+support ESP-NOW and Bluetooth LE, with no XBee needed. The XBee goes on a small
+[carrier board](PCB/v2.x/xbee-carrier) that solders to the back of the controller, and you can
+[order it from PCBWay](https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html). Each saved droid has its own
 connection type, and the controller can swap between droids.
 
 What goes over the air is documented in [`docs/wireless-protocol.md`](docs/wireless-protocol.md),
