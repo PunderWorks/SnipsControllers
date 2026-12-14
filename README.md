@@ -67,7 +67,9 @@ can be configured via Amidala to do whatever you prefer to do.
 
 These controllers are designed to work with Xbee3 modules for long distance secure
 communication, but also, since they are powered by ESP32-S3-MINI-1U modules, they also
-support ESP-NOW and Bluetooth LE, with no XBee needed. Each saved droid has its own
+support ESP-NOW and Bluetooth LE, with no XBee needed. The XBee goes on a small optional
+[carrier board](PCB/v2.x/xbee-carrier) that solders to the back of the controller, and you can
+[order it from PCBWay](https://www.pcbway.com/project/shareproject/XBee_Carrier_Board_for_Snips_Controllers_4acf3fac.html). Each saved droid has its own
 connection type, and the controller can swap between droids.
 
 What goes over the air is documented in [`docs/wireless-protocol.md`](docs/wireless-protocol.md),
