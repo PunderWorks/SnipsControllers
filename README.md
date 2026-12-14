@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <a href="https://www.pcbway.com/project/shareproject/Snips_Controllers_Tiny_controllers_for_your_controlling_a_droid_80f3f5b7.html">
+    <img src="https://www.pcbway.com/project/img/images/frompcbway-1220.png" alt="PCB from PCBWay">
+  </a>
+</p>
+
+<p align="center">
   <strong><a href="https://punderworks.github.io/SnipsControllers/">Install or update the firmware</a></strong>
   from your browser: no tools needed (see <a href="#updating-the-firmware">Updating the firmware</a>).
   &middot;
