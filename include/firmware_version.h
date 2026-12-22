@@ -1,7 +1,8 @@
 #pragma once
 
 // The firmware version, in semver (https://semver.org): MAJOR.MINOR.PATCH.
-// Bump it in the PR that releases a change (see CONTRIBUTING.md):
+// Bump it in the PR that releases a change, with its CHANGELOG.md entry (CI
+// checks; see "Releases" in CONTRIBUTING.md):
 //   MAJOR: something Amidala or saved settings must match changes (the
 //          uplink/downlink packet format, a persisted layout).
 //   MINOR: a new feature.

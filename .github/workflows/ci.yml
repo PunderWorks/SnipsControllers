@@ -206,3 +206,19 @@ jobs:
 
       - name: Build esp32s3 firmware
         run: pio run -e esp32s3
+
+  # Runs on every PR, whatever it touches (it takes seconds): CHANGELOG.md must
+  # have a dated entry for FIRMWARE_SEMVER in include/firmware_version.h, so a
+  # version bump can't land without its release notes. See "Releases" in
+  # CONTRIBUTING.md.
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Test the changelog script
+        run: python3 -m unittest scripts/test_changelog.py -v
+      - name: Check CHANGELOG.md has an entry for this version
+        run: python3 scripts/changelog.py check
