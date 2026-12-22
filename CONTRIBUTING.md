@@ -39,6 +39,16 @@ pio test -e native
 
 **Firmware version.** The firmware uses [semver](https://semver.org), set by `FIRMWARE_SEMVER` in `include/firmware_version.h` and shown on the controller's Device Info screen. Bump it in a PR that releases a change: MAJOR when something Amidala or saved settings must match changes (the packet format, a persisted layout), MINOR for a feature, PATCH for a fix. A build with uncommitted changes shows `-dev` after the version, and the boot log also prints the commit.
 
+**Releases.** Every release has an entry in [`CHANGELOG.md`](CHANGELOG.md), and that entry is its release notes. CI's `changelog` job runs on every PR and fails if `FIRMWARE_SEMVER` names a version with no dated entry (`python3 scripts/changelog.py check`), so a version bump brings its entry in the same PR. There's no `## Unreleased` section (the check refuses one): whoever bumps the version writes the entry from the PRs since the last release (`git log --oneline vX.Y.Z..HEAD`). To cut a release:
+
+1. Open a PR that bumps `FIRMWARE_SEMVER` and adds the entry at the top, as `## [X.Y.Z](https://github.com/PunderWorks/SnipsControllers/releases/tag/vX.Y.Z) - YYYY-MM-DD`. Use `###` headings inside it (Before you update, Added, Changed, Fixed, ...), lead with what matters most, and give PR numbers.
+2. Once it lands, publish the release from that commit with the notes taken from the changelog:
+   ```
+   gh release create vX.Y.Z --target main --title "Snips firmware X.Y.Z" --notes-file <(python3 scripts/changelog.py notes X.Y.Z --release)
+   ```
+   `--release` adds the paragraph about the firmware installer. Publishing starts `installer.yml`, which builds the release, attaches its images and deploys the installer.
+3. Fix a typo in a published release's notes in `CHANGELOG.md` too, or the file and the release page disagree.
+
 **Commit style.** Write commit messages that explain *why*, not just what. Keep the subject line under 72 characters; add a body when context helps.
 
 **Thank you!** We appreciate you giving this project your valuable time and effort.
